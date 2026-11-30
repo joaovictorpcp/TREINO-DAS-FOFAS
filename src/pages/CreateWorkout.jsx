@@ -343,6 +343,59 @@ const TrainingLog = () => {
     const [avgPace, setAvgPace] = useState('');
     const [elevation, setElevation] = useState('');
 
+    // Student workout drafts are isolated by authenticated user and workout.
+    const draftKey = role === 'aluno' && session?.user?.id && id
+        ? 'jv:workout-draft:v2:' + session.user.id + ':' + id : null;
+    const [hydratedKey, setHydratedKey] = useState(null);
+    const [confirmed, setConfirmed] = useState({});
+    const [activeBlock, setActiveBlock] = useState(null);
+    const [draftNotice, setDraftNotice] = useState('');
+    const [saving, setSaving] = useState(false);
+    const savingRef = useRef(false);
+    const initialized = useRef(null);
+    const workoutSource = id ? getWorkoutById(id) : null;
+    const progressive = Boolean(draftKey && workoutSource && workoutSource.status === 'planned' && activityType === 'weightlifting');
+    const progressGroups = (() => {
+        const groups = new Map();
+        exercises.forEach((ex, index) => {
+            if (!String(ex.name || '').trim()) return;
+            const label = String(ex.block || '').trim().toUpperCase();
+            const key = label ? 'block:' + (label.match(/^[A-Z]+/)?.[0] || label) : ex.supersetId ? 'superset:' + ex.supersetId : 'exercise:' + index;
+            if (!groups.has(key)) groups.set(key, { key, label: label ? 'Bloco ' + (label.match(/^[A-Z]+/)?.[0] || label) : 'Exercício ' + (index + 1), items: [] });
+            groups.get(key).items.push({ ex, index });
+        });
+        return [...groups.values()];
+    })();
+    const signature = group => JSON.stringify(group.items.map(({ex}) => ex));
+    const isConfirmed = group => confirmed[group.key] === signature(group);
+    const allConfirmed = progressGroups.length > 0 && progressGroups.every(isConfirmed);
+    const currentGroup = progressGroups.find(g => g.key === activeBlock) || progressGroups.find(g => !isConfirmed(g)) || progressGroups[0];
+    const persistDraft = (nextConfirmed = confirmed, nextBlock = activeBlock) => {
+        if (!draftKey || hydratedKey !== draftKey) return false;
+        try {
+            localStorage.setItem(draftKey, JSON.stringify({ exercises, observations, sessionRpe, durationMinutes, workoutDate, category, confirmed: nextConfirmed, activeBlock: nextBlock }));
+            setDraftNotice('Rascunho salvo neste dispositivo.');
+            return true;
+        } catch {
+            setDraftNotice('Não foi possível salvar o rascunho neste dispositivo. Mantenha a tela aberta.');
+            return false;
+        }
+    };
+    useEffect(() => {
+        if (progressive && hydratedKey === draftKey && !savingRef.current) persistDraft();
+        // Persist every edited field after initial hydration; never overwrite a draft with default state.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [progressive, hydratedKey, draftKey, exercises, observations, sessionRpe, durationMinutes, workoutDate, category, confirmed, activeBlock]);
+    const confirmBlock = group => {
+        const next = { ...confirmed, [group.key]: signature(group) };
+        const nextGroup = progressGroups.find(g => g.key !== group.key && next[g.key] !== signature(g));
+        const nextKey = nextGroup?.key || group.key;
+        if (persistDraft(next, nextKey)) {
+            setConfirmed(next);
+            setActiveBlock(nextKey);
+        }
+    };
+
     // Load Data if Editing
     useEffect(() => {
         if (id) {
@@ -350,6 +403,12 @@ const TrainingLog = () => {
             const workoutToEdit = getWorkoutById(id);
             console.log('CreateWorkout - Found:', workoutToEdit);
             if (workoutToEdit) {
+                const initKey = draftKey || 'edit:' + id;
+                if (initialized.current === initKey) return;
+                initialized.current = initKey;
+                setHydratedKey(null);
+                setConfirmed({});
+                setActiveBlock(null);
                 setIsEditing(true);
                 setMesocycle(workoutToEdit.meta?.mesocycle || 1);
                 setWeek(workoutToEdit.meta?.week || 1);
@@ -371,9 +430,29 @@ const TrainingLog = () => {
                 setAvgWatts(workoutToEdit.average_watts || '');
                 setAvgPace(workoutToEdit.average_pace || '');
                 setElevation(workoutToEdit.elevation_gain || '');
+                if (draftKey && workoutToEdit.status === 'planned' && (workoutToEdit.activity_type || 'weightlifting') === 'weightlifting') {
+                    try {
+                        const raw = localStorage.getItem(draftKey);
+                        if (raw) {
+                            const draft = JSON.parse(raw);
+                            if (Array.isArray(draft.exercises)) setExercises(draft.exercises);
+                            setObservations(draft.observations ?? workoutToEdit.observations ?? '');
+                            setSessionRpe(draft.sessionRpe ?? workoutToEdit.session_rpe ?? '');
+                            setDurationMinutes(draft.durationMinutes ?? workoutToEdit.duration_minutes ?? '');
+                            if (draft.workoutDate) setWorkoutDate(draft.workoutDate);
+                            if (draft.category) setCategory(draft.category);
+                            setConfirmed(draft.confirmed || {});
+                            setActiveBlock(draft.activeBlock || null);
+                            setDraftNotice('Rascunho recuperado neste dispositivo.');
+                        }
+                    } catch {
+                        setDraftNotice('Não foi possível recuperar o rascunho local.');
+                    }
+                    setHydratedKey(draftKey);
+                }
             }
         }
-    }, [id, getWorkoutById]);
+    }, [id, getWorkoutById, draftKey]);
 
     // --- Helpers & Handlers (memoized for ExerciseRow) ---
     const calculateVTT = useCallback((sets, reps, load) => {
@@ -461,6 +540,13 @@ const TrainingLog = () => {
     };
 
     const handleSubmit = async () => {
+        if (savingRef.current) return;
+        if (progressive && !allConfirmed) {
+            alert('Confirme todos os blocos antes de finalizar o treino.');
+            return;
+        }
+        savingRef.current = true;
+        setSaving(true);
         try {
             let normalizedLoad = 0;
             const dur = parseFloat(durationMinutes);
@@ -521,7 +607,7 @@ const TrainingLog = () => {
                         vtt: calculateVTT(ex.sets, ex.reps, ex.load)
                     }))
                 };
-                saveAndRedirect(workoutData);
+                await saveAndRedirect(workoutData);
 
             } else {
                 // Cardio Logic
@@ -563,24 +649,32 @@ const TrainingLog = () => {
                 };
 
                 console.log("Saving Cardio Workout:", workoutData);
-                saveAndRedirect(workoutData);
+                await saveAndRedirect(workoutData);
             }
         } catch (error) {
             console.error("Error saving workout:", error);
             alert("Erro ao salvar treino: " + error.message);
+        } finally {
+            savingRef.current = false;
+            setSaving(false);
         }
     };
 
-    const saveAndRedirect = (data) => {
+    const saveAndRedirect = async (data) => {
         if (isEditing && id) {
-            updateWorkout(id, data);
+            const ok = await updateWorkout(id, data);
+            if (!ok) return;
         } else {
-            addWorkout(data);
+            const ok = await addWorkout(data);
+            if (!ok) return;
             if (autoGenerate && week === 1 && activityType === 'weightlifting') {
                 generateFullMesocycle(data);
             }
         }
 
+        if (draftKey) {
+            try { localStorage.removeItem(draftKey); } catch { /* Final workout already saved remotely. */ }
+        }
         // Se for aluno logado, volta para a área do aluno ao invés do dashboard do prof.
         if (role === 'aluno') {
             navigate('/area-do-aluno');
@@ -789,6 +883,19 @@ const TrainingLog = () => {
                 </div>
             </header >
 
+            {progressive && (
+                <section className="glass-panel" style={{ padding: '1rem', display: 'grid', gap: '12px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', alignItems: 'center' }}>
+                        <strong>Treino em andamento</strong>
+                        <span>{progressGroups.filter(isConfirmed).length}/{progressGroups.length} blocos</span>
+                    </div>
+                    <progress aria-label="Blocos confirmados" value={progressGroups.filter(isConfirmed).length} max={progressGroups.length || 1} style={{ width: '100%', accentColor: 'var(--accent-primary)' }} />
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                        {progressGroups.map(group => <button type="button" key={group.key} onClick={() => setActiveBlock(group.key)} disabled={saving} className="btn" style={{ background: currentGroup?.key === group.key ? 'var(--accent-primary)' : 'var(--bg-input)', color: currentGroup?.key === group.key ? 'var(--text-on-accent)' : 'var(--text-primary)' }}>{isConfirmed(group) ? '✓ ' : ''}{group.label}</button>)}
+                    </div>
+                    <small role="status" style={{ color: 'var(--text-secondary)' }}>{draftNotice || 'Os dados ficam neste navegador até finalizar e sincronizar o treino.'}</small>
+                </section>
+            )}
             {activityType === 'weightlifting' ? (
                 <>
                     {/* Auto Generation Option (Only for Week 1 New Workouts) */}
@@ -832,7 +939,7 @@ const TrainingLog = () => {
 
                         {/* Rows */}
                         <div className={styles.rowsContainer}>
-                            {exerciseBlocks.map((block, bIndex) => {
+                            {(progressive ? exerciseBlocks.map(block => ({ ...block, items: block.items.filter(item => currentGroup?.items.some(g => g.index === item.index)) })).filter(block => block.items.length) : exerciseBlocks).map((block, bIndex) => {
                                 if (block.isSuperset && block.items.length > 1) {
                                     // Render as a Superset Block
                                     return (
@@ -874,6 +981,10 @@ const TrainingLog = () => {
                                 }
                             })}
                         </div>
+                        {progressive && currentGroup && <div style={{ padding: '1rem', display: 'grid', gap: '8px' }}>
+                            <button type="button" className="btn btn-primary" disabled={saving || hydratedKey !== draftKey} onClick={() => confirmBlock(currentGroup)}>{isConfirmed(currentGroup) ? 'Confirmar novamente' : 'Confirmar ' + currentGroup.label}</button>
+                            <small style={{ color: 'var(--text-secondary)' }}>A confirmação salva o bloco neste dispositivo; o treino só será enviado ao servidor na finalização.</small>
+                        </div>}
                         {/* Footer Actions */}
                         <div className={styles.footerActions} style={{ padding: '1rem', borderTop: '1px solid var(--border-subtle)' }}>
                             <button onClick={addRow} className={`btn`} style={{ width: '100%', border: '2px dashed var(--border-subtle)', color: 'var(--text-secondary)', padding: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', borderRadius: '12px', fontWeight: '600', background: 'transparent' }}>
@@ -975,8 +1086,8 @@ const TrainingLog = () => {
 
             {/* Save Button — sticky on mobile via CSS */}
             <div className={styles.pageActions}>
-                <button onClick={handleSubmit} className="btn-primary" style={{ minWidth: '200px', fontSize: '1.1rem' }}>
-                    <Save size={20} style={{ marginRight: '8px' }} /> {isEditing ? 'Atualizar Treino' : 'Salvar Treino'}
+                <button onClick={handleSubmit} disabled={saving || (progressive && (!allConfirmed || hydratedKey !== draftKey))} className="btn-primary" style={{ minWidth: '200px', fontSize: '1.1rem' }}>
+                    <Save size={20} style={{ marginRight: '8px' }} /> {saving ? 'Salvando...' : progressive ? 'Finalizar Treino' : isEditing ? 'Atualizar Treino' : 'Salvar Treino'}
                 </button>
             </div>
         </div>
