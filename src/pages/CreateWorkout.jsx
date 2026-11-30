@@ -7,6 +7,7 @@ import clsx from 'clsx';
 import Tooltip from '../components/ui/Tooltip';
 import Modal from '../components/ui/Modal';
 import styles from './CreateWorkout.module.css';
+import StudentWorkoutExecution from '../components/Student/StudentWorkoutExecution';
 
 import { useStudent } from '../context/StudentContext';
 
@@ -354,7 +355,7 @@ const TrainingLog = () => {
     const savingRef = useRef(false);
     const initialized = useRef(null);
     const workoutSource = id ? getWorkoutById(id) : null;
-    const progressive = Boolean(draftKey && workoutSource && workoutSource.status === 'planned' && activityType === 'weightlifting');
+    const progressive = Boolean(draftKey && workoutSource && workoutSource.status === 'planned' && (workoutSource.activity_type || 'weightlifting') === 'weightlifting');
     const progressGroups = (() => {
         const groups = new Map();
         exercises.forEach((ex, index) => {
@@ -369,7 +370,7 @@ const TrainingLog = () => {
     const signature = group => JSON.stringify(group.items.map(({ex}) => ex));
     const isConfirmed = group => confirmed[group.key] === signature(group);
     const allConfirmed = progressGroups.length > 0 && progressGroups.every(isConfirmed);
-    const currentGroup = progressGroups.find(g => g.key === activeBlock) || progressGroups.find(g => !isConfirmed(g)) || progressGroups[0];
+    const currentGroup = progressGroups.find(g => g.key === activeBlock) || null;
     const persistDraft = (nextConfirmed = confirmed, nextBlock = activeBlock) => {
         if (!draftKey || hydratedKey !== draftKey) return false;
         try {
@@ -388,11 +389,9 @@ const TrainingLog = () => {
     }, [progressive, hydratedKey, draftKey, exercises, observations, sessionRpe, durationMinutes, workoutDate, category, confirmed, activeBlock]);
     const confirmBlock = group => {
         const next = { ...confirmed, [group.key]: signature(group) };
-        const nextGroup = progressGroups.find(g => g.key !== group.key && next[g.key] !== signature(g));
-        const nextKey = nextGroup?.key || group.key;
-        if (persistDraft(next, nextKey)) {
+        if (persistDraft(next, null)) {
             setConfirmed(next);
-            setActiveBlock(nextKey);
+            setActiveBlock(null);
         }
     };
 
@@ -442,7 +441,7 @@ const TrainingLog = () => {
                             if (draft.workoutDate) setWorkoutDate(draft.workoutDate);
                             if (draft.category) setCategory(draft.category);
                             setConfirmed(draft.confirmed || {});
-                            setActiveBlock(draft.activeBlock || null);
+                            setActiveBlock(null);
                             setDraftNotice('Rascunho recuperado neste dispositivo.');
                         }
                     } catch {
@@ -583,11 +582,10 @@ const TrainingLog = () => {
                 // Se ainda não tiver sido setado (race condition), usa session.user.id como fallback.
                 // Em modo edição, também lê o studentId do treino existente.
                 const existingWorkout = isEditing ? getWorkoutById(id) : null;
-                const resolvedStudentId =
-                    selectedStudentId ||
-                    existingWorkout?.studentId ||
-                    existingWorkout?.student_id ||
-                    (role === 'aluno' ? session?.user?.id : null);
+                const resolvedStudentId = progressive
+                    ? (existingWorkout?.studentId || existingWorkout?.student_id || session?.user?.id)
+                    : (selectedStudentId || existingWorkout?.studentId || existingWorkout?.student_id ||
+                       (role === 'aluno' ? session?.user?.id : null));
 
                 const workoutData = {
                     id: isEditing ? id : undefined,
@@ -600,7 +598,7 @@ const TrainingLog = () => {
                     duration_minutes: durationMinutes ? parseInt(durationMinutes) : null,
                     normalized_load: Math.round(normalizedLoad),
                     volume_load_kg: parseFloat(validExercises.reduce((acc, ex) => acc + (calculateVTT(ex.sets, ex.reps, ex.load)), 0).toFixed(2)),
-                    meta: { mesocycle, week },
+                    meta: { ...(existingWorkout?.meta || {}), mesocycle, week },
                     studentId: resolvedStudentId,
                     exercises: validExercises.map(ex => ({
                         ...ex,
@@ -717,6 +715,24 @@ const TrainingLog = () => {
 
     // --- Progress counter for mobile ---
     const filledCount = exercises.filter(ex => ex.name.trim() !== '').length;
+
+    if (draftKey && id && !workoutSource) {
+        return <div className="page-container"><p role="status">Treino indisponível ou ainda carregando. Volte à área do aluno e tente novamente.</p><button type="button" className="btn btn-primary" onClick={() => navigate('/area-do-aluno')}>Voltar à área do aluno</button></div>;
+    }
+    if (progressive) {
+        if (hydratedKey !== draftKey) return <div className="page-container"><p role="status">Carregando treino...</p></div>;
+        return <StudentWorkoutExecution
+            category={category} workoutDate={workoutDate} groups={progressGroups} currentGroup={currentGroup}
+            isConfirmed={isConfirmed} allConfirmed={allConfirmed} prescribed={workoutSource.exercises || []}
+            onOpen={key => setActiveBlock(key)}
+            onBack={() => { if (persistDraft(confirmed, null)) setActiveBlock(null); }}
+            onUpdate={(index, field, value) => setExercises(prev => prev.map((ex,i) => i === index ? { ...ex, [field]: value.replace(',', '.') } : ex))}
+            onConfirm={confirmBlock} onFinish={handleSubmit} saving={saving} notice={draftNotice}
+            duration={durationMinutes} setDuration={setDurationMinutes}
+            effort={sessionRpe} setEffort={value => setSessionRpe(value.replace(',', '.'))}
+            observations={observations} setObservations={setObservations}
+        />;
+    }
 
     return (
         <div className={clsx("page-container animate-fade-in", isEditing && styles.editingMode)}>
@@ -883,19 +899,6 @@ const TrainingLog = () => {
                 </div>
             </header >
 
-            {progressive && (
-                <section className="glass-panel" style={{ padding: '1rem', display: 'grid', gap: '12px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', alignItems: 'center' }}>
-                        <strong>Treino em andamento</strong>
-                        <span>{progressGroups.filter(isConfirmed).length}/{progressGroups.length} blocos</span>
-                    </div>
-                    <progress aria-label="Blocos confirmados" value={progressGroups.filter(isConfirmed).length} max={progressGroups.length || 1} style={{ width: '100%', accentColor: 'var(--accent-primary)' }} />
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                        {progressGroups.map(group => <button type="button" key={group.key} onClick={() => setActiveBlock(group.key)} disabled={saving} className="btn" style={{ background: currentGroup?.key === group.key ? 'var(--accent-primary)' : 'var(--bg-input)', color: currentGroup?.key === group.key ? 'var(--text-on-accent)' : 'var(--text-primary)' }}>{isConfirmed(group) ? '✓ ' : ''}{group.label}</button>)}
-                    </div>
-                    <small role="status" style={{ color: 'var(--text-secondary)' }}>{draftNotice || 'Os dados ficam neste navegador até finalizar e sincronizar o treino.'}</small>
-                </section>
-            )}
             {activityType === 'weightlifting' ? (
                 <>
                     {/* Auto Generation Option (Only for Week 1 New Workouts) */}
@@ -939,7 +942,7 @@ const TrainingLog = () => {
 
                         {/* Rows */}
                         <div className={styles.rowsContainer}>
-                            {(progressive ? exerciseBlocks.map(block => ({ ...block, items: block.items.filter(item => currentGroup?.items.some(g => g.index === item.index)) })).filter(block => block.items.length) : exerciseBlocks).map((block, bIndex) => {
+                            {exerciseBlocks.map((block, bIndex) => {
                                 if (block.isSuperset && block.items.length > 1) {
                                     // Render as a Superset Block
                                     return (
@@ -981,10 +984,6 @@ const TrainingLog = () => {
                                 }
                             })}
                         </div>
-                        {progressive && currentGroup && <div style={{ padding: '1rem', display: 'grid', gap: '8px' }}>
-                            <button type="button" className="btn btn-primary" disabled={saving || hydratedKey !== draftKey} onClick={() => confirmBlock(currentGroup)}>{isConfirmed(currentGroup) ? 'Confirmar novamente' : 'Confirmar ' + currentGroup.label}</button>
-                            <small style={{ color: 'var(--text-secondary)' }}>A confirmação salva o bloco neste dispositivo; o treino só será enviado ao servidor na finalização.</small>
-                        </div>}
                         {/* Footer Actions */}
                         <div className={styles.footerActions} style={{ padding: '1rem', borderTop: '1px solid var(--border-subtle)' }}>
                             <button onClick={addRow} className={`btn`} style={{ width: '100%', border: '2px dashed var(--border-subtle)', color: 'var(--text-secondary)', padding: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', borderRadius: '12px', fontWeight: '600', background: 'transparent' }}>
@@ -1086,8 +1085,8 @@ const TrainingLog = () => {
 
             {/* Save Button — sticky on mobile via CSS */}
             <div className={styles.pageActions}>
-                <button onClick={handleSubmit} disabled={saving || (progressive && (!allConfirmed || hydratedKey !== draftKey))} className="btn-primary" style={{ minWidth: '200px', fontSize: '1.1rem' }}>
-                    <Save size={20} style={{ marginRight: '8px' }} /> {saving ? 'Salvando...' : progressive ? 'Finalizar Treino' : isEditing ? 'Atualizar Treino' : 'Salvar Treino'}
+                <button onClick={handleSubmit} disabled={saving} className="btn-primary" style={{ minWidth: '200px', fontSize: '1.1rem' }}>
+                    <Save size={20} style={{ marginRight: '8px' }} /> {saving ? 'Salvando...' : isEditing ? 'Atualizar Treino' : 'Salvar Treino'}
                 </button>
             </div>
         </div>
