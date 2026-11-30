@@ -9,7 +9,7 @@ const valid = (value, min, max) => hasValue(value) && Number.isFinite(number(val
 
 export default function StudentWorkoutExecution({
     category, workoutDate, groups, currentGroup, isConfirmed, allConfirmed,
-    prescribed, onOpen, onBack, onUpdate, onConfirm, onFinish, saving,
+    prescribed, prescription, onOpen, onBack, onUpdate, onConfirm, onFinish, saving,
     notice, duration, setDuration, effort, setEffort, observations, setObservations
 }) {
     const confirmedCount = groups.filter(isConfirmed).length;
@@ -35,6 +35,7 @@ export default function StudentWorkoutExecution({
             <progress value={confirmedCount} max={groups.length || 1} aria-label="Progresso do treino"/>
             <small role="status">{notice || 'O preenchimento é salvo neste navegador.'}</small>
         </section>
+        {!currentGroup && (prescription?.mainSet || prescription?.subtitle) && <section className="jv-execution-editor"><h2>Orientações do treinador</h2>{prescription.subtitle && <p>{prescription.subtitle}</p>}{prescription.mainSet && <p style={{whiteSpace:'pre-wrap'}}>{prescription.mainSet}</p>}</section>}
         {currentGroup ? <>
             <button type="button" className="jv-execution-back" onClick={onBack} disabled={saving}><ArrowLeft size={19}/> Voltar ao treino completo</button>
             <section className="jv-execution-editor">
