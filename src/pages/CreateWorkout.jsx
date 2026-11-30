@@ -8,6 +8,7 @@ import Tooltip from '../components/ui/Tooltip';
 import Modal from '../components/ui/Modal';
 import styles from './CreateWorkout.module.css';
 import StudentWorkoutExecution from '../components/Student/StudentWorkoutExecution';
+import { getEndurancePrescription, isPlannedEndurance, derivePace } from '../services/endurancePrescription';
 
 import { useStudent } from '../context/StudentContext';
 
@@ -355,8 +356,8 @@ const TrainingLog = () => {
     const savingRef = useRef(false);
     const initialized = useRef(null);
     const workoutSource = id ? getWorkoutById(id) : null;
-    const plannedCardio = role === 'aluno' && workoutSource?.status === 'planned' && ['running','cycling','swimming'].includes(workoutSource?.activity_type) && workoutSource?.meta?.prescription;
-    const prescription = workoutSource?.meta?.prescription;
+    const plannedCardio = isPlannedEndurance(workoutSource);
+    const prescription = getEndurancePrescription(workoutSource) || workoutSource?.meta?.prescription;
     const progressive = Boolean(draftKey && workoutSource && workoutSource.status === 'planned' && (workoutSource.activity_type || 'weightlifting') === 'weightlifting');
     const progressGroups = (() => {
         const groups = new Map();
@@ -419,19 +420,19 @@ const TrainingLog = () => {
                     const localDateStr = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
                     setWorkoutDate(localDateStr);
                 }
-                setCategory(workoutToEdit.category || 'A');
+                setCategory(workoutToEdit.category || workoutToEdit.meta?.category || 'A');
                 setObservations(workoutToEdit.observations || '');
-                const separateActual = role === 'aluno' && workoutToEdit.status === 'planned' && ['running','cycling','swimming'].includes(workoutToEdit.activity_type) && workoutToEdit.meta?.prescription;
+                const separateActual = isPlannedEndurance(workoutToEdit);
                 setSessionRpe(separateActual ? '' : (workoutToEdit.session_rpe ?? ''));
                 setDurationMinutes(separateActual ? '' : (workoutToEdit.duration_minutes ?? ''));
 
                 // Load Activity Data
                 setActivityType(workoutToEdit.activity_type || 'weightlifting');
                 setDistance(separateActual ? '' : (workoutToEdit.distance_km ?? ''));
-                setAvgHr(workoutToEdit.average_heart_rate || '');
-                setAvgWatts(workoutToEdit.average_watts || '');
-                setAvgPace(workoutToEdit.average_pace || '');
-                setElevation(workoutToEdit.elevation_gain || '');
+                setAvgHr(separateActual ? '' : (workoutToEdit.average_heart_rate ?? ''));
+                setAvgWatts(separateActual ? '' : (workoutToEdit.average_watts ?? ''));
+                setAvgPace(separateActual ? '' : (workoutToEdit.average_pace ?? ''));
+                setElevation(separateActual ? '' : (workoutToEdit.elevation_gain ?? ''));
                 if (draftKey && workoutToEdit.status === 'planned' && (workoutToEdit.activity_type || 'weightlifting') === 'weightlifting') {
                     try {
                         const raw = localStorage.getItem(draftKey);
@@ -612,6 +613,7 @@ const TrainingLog = () => {
 
             } else {
                 // Cardio Logic
+                if ([distance,avgHr,avgWatts,elevation].some(v => String(v??'').trim() !== '' && (!Number.isFinite(Number(v)) || Number(v)<0))) { alert('Confira os valores numéricos da execução.'); return; }
                 if (durationMinutes === '' || sessionRpe === '' || !Number.isFinite(Number(durationMinutes)) || Number(durationMinutes) <= 0 || !Number.isInteger(Number(durationMinutes)) || !Number.isFinite(Number(sessionRpe)) || Number(sessionRpe) < 0 || Number(sessionRpe) > 10) {
                     alert('Informe duração inteira positiva e PSE entre 0 e 10.');
                     return;
@@ -620,11 +622,7 @@ const TrainingLog = () => {
                 normalizedLoad = Math.round((parseFloat(durationMinutes) || 0) * (parseFloat(sessionRpe) || 0));
 
                 const existingWorkoutCardio = isEditing ? getWorkoutById(id) : null;
-                const resolvedStudentIdCardio =
-                    selectedStudentId ||
-                    existingWorkoutCardio?.studentId ||
-                    existingWorkoutCardio?.student_id ||
-                    (role === 'aluno' ? session?.user?.id : null);
+                const resolvedStudentIdCardio = existingWorkoutCardio?.studentId || existingWorkoutCardio?.student_id || (role === 'aluno' ? session?.user?.id : selectedStudentId);
 
                 const workoutData = {
                     id: isEditing ? id : undefined,
@@ -641,10 +639,10 @@ const TrainingLog = () => {
                     distance_km: parseFloat(distance) || 0,
                     average_heart_rate: parseInt(avgHr) || 0,
                     average_watts: parseInt(avgWatts) || 0,
-                    average_pace: avgPace,
+                    average_pace: String(avgPace ?? '').trim() || derivePace(durationMinutes,distance,activityType),
                     elevation_gain: parseInt(elevation) || 0,
 
-                    meta: { ...(existingWorkoutCardio?.meta || {}), mesocycle, week },
+                    meta: { ...(existingWorkoutCardio?.meta || {}), ...(prescription ? { prescription } : {}), mesocycle, week },
                     studentId: resolvedStudentIdCardio,
                     exercises: []
                 };
@@ -1016,13 +1014,17 @@ const TrainingLog = () => {
                             {prescription.duration != null && <span>{prescription.duration} min</span>}
                             {prescription.distance != null && <span>{prescription.distance} {prescription.distanceUnit}</span>}
                             {prescription.effort != null && <span>PSE {prescription.effort}/10</span>}
+                            {prescription.pace && <span>Pace {prescription.pace}</span>}
+                            {prescription.heartRate > 0 && <span>FC {prescription.heartRate} bpm</span>}
                         </div>
                         {prescription.subtitle && <p>{prescription.subtitle}</p>}
                         {prescription.drills && <div><strong>Aquecimento / educativos</strong><p style={{whiteSpace:'pre-wrap'}}>{prescription.drills}</p></div>}
                         {prescription.mainSet && <div><strong>Parte principal e orientações</strong><p style={{whiteSpace:'pre-wrap'}}>{prescription.mainSet}</p></div>}
+                        {prescription.legacy && <small style={{color:'var(--text-secondary)'}}>Prescrição recuperada do planejamento antigo. Apenas os campos existentes são exibidos.</small>}
                         {plannedCardio && <small style={{color:'var(--text-secondary)'}}>Preencha abaixo apenas os dados realmente executados.</small>}
                     </section>}
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1.5rem' }}>
+                    <h3 style={{fontSize:'1rem',marginBottom:12}}>{plannedCardio ? 'O que foi realizado' : 'Dados da execução'}</h3>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%,200px), 1fr))', gap: '1rem' }}>
                         {/* Essential Fields */}
                         <div>
                             <label className="label" style={{ color: 'var(--text-secondary)' }}>Duração Total (minutos) *</label>
@@ -1058,7 +1060,7 @@ const TrainingLog = () => {
                         {(activityType === 'running' || activityType === 'swimming') && (
                             <div>
                                 <label className="label" style={{ color: 'var(--text-secondary)' }}>Pace Médio {activityType === 'swimming' ? '(min/100m)' : '(min/km)'}</label>
-                                <input type="text" className="input" placeholder="ex: 5:30" value={avgPace} onChange={e => setAvgPace(e.target.value)} style={{ background: 'var(--bg-secondary)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)' }} />
+                                <input type="text" className="input" placeholder={derivePace(durationMinutes,distance,activityType) || "ex: 5:30"} value={avgPace} onChange={e => setAvgPace(e.target.value)} style={{ background: 'var(--bg-secondary)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)' }} />
                             </div>
                         )}
 
