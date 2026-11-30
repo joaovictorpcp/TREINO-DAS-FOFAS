@@ -355,6 +355,8 @@ const TrainingLog = () => {
     const savingRef = useRef(false);
     const initialized = useRef(null);
     const workoutSource = id ? getWorkoutById(id) : null;
+    const plannedCardio = role === 'aluno' && workoutSource?.status === 'planned' && ['running','cycling','swimming'].includes(workoutSource?.activity_type) && workoutSource?.meta?.prescription;
+    const prescription = workoutSource?.meta?.prescription;
     const progressive = Boolean(draftKey && workoutSource && workoutSource.status === 'planned' && (workoutSource.activity_type || 'weightlifting') === 'weightlifting');
     const progressGroups = (() => {
         const groups = new Map();
@@ -419,12 +421,13 @@ const TrainingLog = () => {
                 }
                 setCategory(workoutToEdit.category || 'A');
                 setObservations(workoutToEdit.observations || '');
-                setSessionRpe(workoutToEdit.session_rpe || '');
-                setDurationMinutes(workoutToEdit.duration_minutes || '');
+                const separateActual = role === 'aluno' && workoutToEdit.status === 'planned' && ['running','cycling','swimming'].includes(workoutToEdit.activity_type) && workoutToEdit.meta?.prescription;
+                setSessionRpe(separateActual ? '' : (workoutToEdit.session_rpe ?? ''));
+                setDurationMinutes(separateActual ? '' : (workoutToEdit.duration_minutes ?? ''));
 
                 // Load Activity Data
                 setActivityType(workoutToEdit.activity_type || 'weightlifting');
-                setDistance(workoutToEdit.distance_km || '');
+                setDistance(separateActual ? '' : (workoutToEdit.distance_km ?? ''));
                 setAvgHr(workoutToEdit.average_heart_rate || '');
                 setAvgWatts(workoutToEdit.average_watts || '');
                 setAvgPace(workoutToEdit.average_pace || '');
@@ -609,8 +612,8 @@ const TrainingLog = () => {
 
             } else {
                 // Cardio Logic
-                if (durationMinutes === '' || sessionRpe === '') {
-                    alert("Duração e RPE são obrigatórios para atividades aeróbicas.");
+                if (durationMinutes === '' || sessionRpe === '' || !Number.isFinite(Number(durationMinutes)) || Number(durationMinutes) <= 0 || !Number.isInteger(Number(durationMinutes)) || !Number.isFinite(Number(sessionRpe)) || Number(sessionRpe) < 0 || Number(sessionRpe) > 10) {
+                    alert('Informe duração inteira positiva e PSE entre 0 e 10.');
                     return;
                 }
 
@@ -641,7 +644,7 @@ const TrainingLog = () => {
                     average_pace: avgPace,
                     elevation_gain: parseInt(elevation) || 0,
 
-                    meta: { mesocycle, week },
+                    meta: { ...(existingWorkoutCardio?.meta || {}), mesocycle, week },
                     studentId: resolvedStudentIdCardio,
                     exercises: []
                 };
@@ -1007,6 +1010,18 @@ const TrainingLog = () => {
                         </div>
                     </div>
 
+                    {prescription && <section className="glass-panel" style={{padding:16,marginBottom:20,display:'grid',gap:10}}>
+                        <h3 style={{fontSize:'1.1rem'}}>Prescrição do treinador</h3>
+                        <div style={{display:'flex',flexWrap:'wrap',gap:12,color:'var(--text-secondary)'}}>
+                            {prescription.duration != null && <span>{prescription.duration} min</span>}
+                            {prescription.distance != null && <span>{prescription.distance} {prescription.distanceUnit}</span>}
+                            {prescription.effort != null && <span>PSE {prescription.effort}/10</span>}
+                        </div>
+                        {prescription.subtitle && <p>{prescription.subtitle}</p>}
+                        {prescription.drills && <div><strong>Aquecimento / educativos</strong><p style={{whiteSpace:'pre-wrap'}}>{prescription.drills}</p></div>}
+                        {prescription.mainSet && <div><strong>Parte principal e orientações</strong><p style={{whiteSpace:'pre-wrap'}}>{prescription.mainSet}</p></div>}
+                        {plannedCardio && <small style={{color:'var(--text-secondary)'}}>Preencha abaixo apenas os dados realmente executados.</small>}
+                    </section>}
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1.5rem' }}>
                         {/* Essential Fields */}
                         <div>
