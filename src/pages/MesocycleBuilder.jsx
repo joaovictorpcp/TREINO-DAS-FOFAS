@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useWorkout } from '../context/WorkoutContext';
 import { useStudent } from '../context/StudentContext';
 import { useNavigate } from 'react-router-dom';
@@ -30,6 +30,8 @@ const MesocycleBuilder = () => {
     const { selectedStudentId } = useStudent();
     const navigate = useNavigate();
 
+    const [saving, setSaving] = useState(false);
+    const savingRef = useRef(false);
     const [step, setStep] = useState(1); // 1: Config, 2: Base Week
 
     // ── Configuração do mesociclo ──
@@ -37,12 +39,12 @@ const MesocycleBuilder = () => {
         name: '',
         weeks: 4,
         startDate: new Date().toISOString().split('T')[0],
-        activityType: 'weightlifting' // Default
+        activityType: 'weightlifting', objective: '', phase: '', targetDate: ''
     });
 
     // ── Treinos base com campo subtitle ──
     const [baseWorkouts, setBaseWorkouts] = useState([
-        { id: 'A', name: 'Treino A', subtitle: '', exercises: [], duration: '', distance: '', rpe: '', drills: '', mainSet: '', scheduledDays: [] }
+        { id: 'A', name: 'Treino A', subtitle: '', exercises: [], duration: '', distance: '', rpe: '', drills: '', mainSet: '', scheduledDays: [], activityType: 'weightlifting', weekOverrides: {} }
     ]);
 
     const [activeTab, setActiveTab] = useState('A');
@@ -138,7 +140,7 @@ const MesocycleBuilder = () => {
             rpe: '',
             drills: '',
             mainSet: '',
-            scheduledDays: []
+            scheduledDays: [], activityType: config.activityType === 'mixed' ? 'running' : config.activityType, weekOverrides: {}
         }]);
         setActiveTab(newTabId);
     };
@@ -188,55 +190,54 @@ const MesocycleBuilder = () => {
     };
 
     // ── Gerar mesociclo (validação e envio) ──
-    const handleGenerate = () => {
-        console.log("handleGenerate: Started");
-        console.log("Config:", config);
-
-        // Validação básica
-        if (!config.name) {
-            alert('Preencha o nome do programa.');
-            return;
+    const modalityOf = w => config.activityType === 'mixed' ? (w.activityType || 'weightlifting') : config.activityType;
+    const updateWeek = (number, field, value) => setBaseWorkouts(prev => prev.map(w => w.id === activeTab
+        ? { ...w, weekOverrides: { ...w.weekOverrides, [number]: { ...w.weekOverrides?.[number], [field]: value } } } : w));
+    const handleGenerate = async () => {
+        if (savingRef.current) return;
+        if (!config.name.trim() || !config.startDate || !Number.isInteger(config.weeks) || config.weeks < 1 || config.weeks > 24) {
+            alert('Informe nome, data de início e duração entre 1 e 24 semanas.'); return;
         }
-
-        if (!config.startDate) {
-            alert('Selecione uma data de início.');
-            return;
+        if (config.targetDate && config.targetDate < config.startDate) {
+            alert('A data do objetivo não pode anteceder o início.'); return;
         }
-
-        // Validação específica por modalidade
-        if (config.activityType === 'weightlifting') {
-            if (baseWorkouts.some(w => w.exercises.length === 0)) {
-                alert('Adicione exercícios em todos os treinos de musculação.');
-                return;
+        const positive = value => value !== '' && value != null && Number.isFinite(Number(value)) && Number(value) > 0;
+        const optionalRange = (value, min, max) => value === '' || value == null || (Number.isFinite(Number(value)) && Number(value) >= min && Number(value) <= max);
+        for (const w of baseWorkouts) {
+            if (!w.name.trim() || !w.scheduledDays.length) { alert('Informe o nome e os dias de todos os treinos.'); return; }
+            if (modalityOf(w) === 'weightlifting') {
+                if (!w.exercises.length || w.exercises.some(ex => !String(ex.name || '').trim())) {
+                    alert('Preencha todos os exercícios de ' + w.name + '.'); return;
+                }
+            } else {
+                for (let n=1; n<=config.weeks; n++) {
+                    const o = w.weekOverrides?.[n] || {};
+                    if (o.skip) continue;
+                    const duration = o.duration || w.duration;
+                    const distance = o.distance || w.distance;
+                    const rpe = o.rpe || w.rpe;
+                    if ((!positive(duration) && !positive(distance)) || !optionalRange(duration,1,1440) || !optionalRange(distance,0.01,100000) || !optionalRange(rpe,0,10)) {
+                        alert('Confira duração, distância e PSE de ' + w.name + ', semana ' + n + '.'); return;
+                    }
+                }
             }
-        } else {
-            if (baseWorkouts.some(w => !w.duration && !w.distance)) {
-                if (!confirm('Alguns treinos estão sem Duração ou Distância. Continuar mesmo assim?')) return;
-            }
         }
-
+        savingRef.current = true; setSaving(true);
         try {
-            const formattedBaseWorkouts = baseWorkouts.map(w => ({
-                ...w,
-                duration_minutes: w.duration,
-                distance_km: w.distance,
-                session_rpe: w.rpe,
-                drills_description: w.drills,
-                main_set_description: w.mainSet
-            }));
-
-            const resultMeso = createMesocycle({
-                ...config,
-                studentId: selectedStudentId,
-                baseWorkouts: formattedBaseWorkouts
+            const resultMeso = await createMesocycle({
+                ...config, studentId: selectedStudentId,
+                baseWorkouts: baseWorkouts.map(w => ({
+                    ...w, activityType: modalityOf(w),
+                    duration_minutes: w.duration, distance_km: w.distance, session_rpe: w.rpe,
+                    drills_description: w.drills, main_set_description: w.mainSet
+                }))
             });
-            console.log("createMesocycle returned:", resultMeso);
-            alert(`Programa criado com sucesso! Mesociclo #${resultMeso}`);
+            if (resultMeso == null) throw new Error('O servidor não confirmou a criação.');
+            alert('Programa criado com sucesso! Mesociclo #' + resultMeso);
             navigate('/workouts');
         } catch (error) {
-            console.error("Error creating mesocycle:", error);
-            alert("Erro ao criar programa. Verifique o console.");
-        }
+            alert('Não foi possível criar o programa: ' + error.message);
+        } finally { savingRef.current = false; setSaving(false); }
     };
 
     // ── Adicionar exercício conjugado (superset/bi-set) ──
@@ -291,6 +292,7 @@ const MesocycleBuilder = () => {
 
     // Treino ativo no momento
     const currentWorkout = baseWorkouts.find(w => w.id === activeTab) || baseWorkouts[0];
+    const currentType = modalityOf(currentWorkout);
 
     return (
         <div className={`page-container animate-fade-in ${styles.container}`}>
@@ -331,7 +333,8 @@ const MesocycleBuilder = () => {
                                         { id: 'weightlifting', label: 'Musculação', icon: <Dumbbell size={24} /> },
                                         { id: 'running', label: 'Corrida', icon: <Footprints size={24} /> },
                                         { id: 'cycling', label: 'Ciclismo', icon: <Bike size={24} /> },
-                                        { id: 'swimming', label: 'Natação', icon: <Waves size={24} /> }
+                                        { id: 'swimming', label: 'Natação', icon: <Waves size={24} /> },
+                                        { id: 'mixed', label: 'Multiesportivo', icon: <Activity size={24} /> }
 
                                     ].map(type => (
                                         <button
@@ -374,7 +377,7 @@ const MesocycleBuilder = () => {
                                         type="number"
                                         value={config.weeks}
                                         onChange={e => setConfig({ ...config, weeks: parseInt(e.target.value) })}
-                                        min="1" max="12"
+                                        min="1" max="24"
                                         className="input"
                                         style={{ width: '100%', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-secondary)', color: 'var(--text-primary)' }}
                                     />
@@ -399,6 +402,11 @@ const MesocycleBuilder = () => {
                                 </div>
                             </div>
 
+                            <div className={styles.configGrid}>
+                                <label>Objetivo do ciclo<input className="input" value={config.objective} onChange={e=>setConfig({...config,objective:e.target.value})} placeholder="Ex.: meia maratona"/></label>
+                                <label>Fase / mesociclo<input className="input" value={config.phase} onChange={e=>setConfig({...config,phase:e.target.value})} placeholder="Ex.: base, específico, taper"/></label>
+                                <label>Data da prova (opcional)<input type="date" className="input" value={config.targetDate} onChange={e=>setConfig({...config,targetDate:e.target.value})}/></label>
+                            </div>
                             <div style={{ marginTop: '1rem', display: 'flex', justifyContent: 'flex-end' }}>
                                 <button
                                     type="button"
@@ -446,7 +454,7 @@ const MesocycleBuilder = () => {
                                         whiteSpace: 'nowrap'
                                     }}
                                 >
-                                    {w.name} ({config.activityType === 'weightlifting' ? w.exercises.length : (w.duration ? w.duration + 'm' : '-')})
+                                    {w.name} ({modalityOf(w) === 'weightlifting' ? w.exercises.length : (w.duration ? w.duration + ' min' : '-')})
                                 </button>
                             ))}
                             <button
@@ -521,6 +529,12 @@ const MesocycleBuilder = () => {
                         {/* ── Conteúdo do Treino Ativo ── */}
                         <div style={{ background: 'rgba(20, 20, 20, 0.4)', borderRadius: '12px', padding: '1.5rem', marginBottom: '1.5rem', border: '1px solid var(--border-subtle)' }}>
 
+                            {config.activityType === 'mixed' && <label style={{display:'grid',gap:8,marginBottom:16}}>
+                                Modalidade desta sessão
+                                <select className="input" value={currentType} onChange={e=>handleBaseWorkoutChange(activeTab,'activityType',e.target.value)}>
+                                    <option value="weightlifting">Musculação</option><option value="running">Corrida</option><option value="cycling">Ciclismo</option><option value="swimming">Natação</option>
+                                </select>
+                            </label>}
                             {/* Nome do treino */}
                             <div style={{ marginBottom: '1rem' }}>
                                 <label style={{ display: 'block', marginBottom: '0.5rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Nome do Treino</label>
@@ -573,7 +587,7 @@ const MesocycleBuilder = () => {
                             </div>
 
                             {/* ── CONTEÚDO CONDICIONAL POR MODALIDADE ── */}
-                            {config.activityType === 'weightlifting' ? (
+                            {currentType === 'weightlifting' ? (
                                 <>
                                     {/* ════════════════════════════════════
                                         TABELA PLANILHA — MUSCULAÇÃO
@@ -751,8 +765,8 @@ const MesocycleBuilder = () => {
                                         <Activity size={20} color="var(--accent-primary)" />
                                         <span style={{ fontSize: '0.9rem', color: 'var(--accent-primary)' }}>
                                             Defina os parâmetros principais do treino de {
-                                                config.activityType === 'running' ? 'Corrida' :
-                                                    config.activityType === 'cycling' ? 'Ciclismo' : 'Natação'
+                                                currentType === 'running' ? 'Corrida' :
+                                                    currentType === 'cycling' ? 'Ciclismo' : 'Natação'
                                             }.
                                         </span>
                                     </div>
@@ -775,14 +789,14 @@ const MesocycleBuilder = () => {
                                         <div>
                                             <label style={{ display: 'block', marginBottom: '0.5rem', fontWeight: 500, color: 'var(--text-secondary)' }}>
                                                 <MapPin size={16} style={{ display: 'inline', marginRight: '6px', verticalAlign: 'text-bottom' }} />
-                                                Distância ({config.activityType === 'swimming' ? 'm' : 'km'})
+                                                Distância ({currentType === 'swimming' ? 'm' : 'km'})
                                             </label>
                                             <input
                                                 type="number"
                                                 step="0.1"
                                                 value={baseWorkouts.find(w => w.id === activeTab)?.distance || ''}
                                                 onChange={(e) => handleBaseWorkoutChange(activeTab, 'distance', e.target.value)}
-                                                placeholder={config.activityType === 'swimming' ? "Ex: 1500" : "Ex: 5.5"}
+                                                placeholder={currentType === 'swimming' ? "Ex: 1500" : "Ex: 5.5"}
                                                 className="input"
                                                 style={{ width: '100%', padding: '10px', borderRadius: '6px', border: '1px solid var(--border-subtle)', background: 'var(--bg-secondary)', color: 'var(--text-primary)' }}
                                             />
@@ -838,11 +852,34 @@ const MesocycleBuilder = () => {
 
                         </div>
 
+                        <details className="glass-panel" style={{padding:16,marginBottom:16}}>
+                            <summary style={{cursor:'pointer',fontWeight:700}}>Progressão por semana · {currentWorkout.name}</summary>
+                            <p style={{color:'var(--text-secondary)',fontSize:'.85rem'}}>Campos vazios mantêm a prescrição base. Marque uma semana sem esta sessão quando necessário.</p>
+                            {Array.from({length:Math.min(24,Math.max(0,config.weeks || 0))},(_,i)=>i+1).map(n=>{
+                                const o = currentWorkout.weekOverrides?.[n] || {};
+                                return <div key={n} style={{borderTop:'1px solid var(--border-subtle)',padding:'12px 0',display:'grid',gap:8}}>
+                                    <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8}}>
+                                        <strong>Semana {n}</strong>
+                                        <label><input type="checkbox" checked={!!o.skip} onChange={e=>updateWeek(n,'skip',e.target.checked)}/> Sem sessão</label>
+                                    </div>
+                                    {!o.skip && <>
+                                        {currentType !== 'weightlifting' && <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(110px,1fr))',gap:8}}>
+                                            <label>Duração (min)<input type="number" className="input" min="1" value={o.duration ?? ''} onChange={e=>updateWeek(n,'duration',e.target.value)} placeholder={currentWorkout.duration}/></label>
+                                            <label>Distância ({currentType==='swimming'?'m':'km'})<input type="number" step="any" className="input" min="0.01" value={o.distance ?? ''} onChange={e=>updateWeek(n,'distance',e.target.value)} placeholder={currentWorkout.distance}/></label>
+                                            <label>PSE alvo<input type="number" className="input" min="0" max="10" step="0.5" value={o.rpe ?? ''} onChange={e=>updateWeek(n,'rpe',e.target.value)} placeholder={currentWorkout.rpe}/></label>
+                                        </div>}
+                                        <label>Orientação específica<textarea className="input" rows={2} value={o.mainSet ?? ''} onChange={e=>updateWeek(n,'mainSet',e.target.value)} placeholder="Ex.: descarga, intervalos, ajuste de carga"/></label>
+                                    </>}
+                                </div>;
+                            })}
+                        </details>
+                        <p style={{color:'var(--text-secondary)',fontSize:'.85rem'}}>A criação grava todas as sessões no calendário do aluno selecionado. Revise as datas e os volumes antes de confirmar.</p>
                         {/* ── Botão Finalizar ── */}
                         <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '2rem' }}>
                             <button
                                 type="button"
                                 onClick={handleGenerate}
+                                disabled={saving}
                                 className="btn-primary"
                                 style={{
                                     padding: '12px 24px',
@@ -853,7 +890,7 @@ const MesocycleBuilder = () => {
                                 }}
                             >
                                 <Save size={20} />
-                                FINALIZAR PROGRAMA
+                                {saving ? 'SALVANDO...' : 'FINALIZAR PROGRAMA'}
                             </button>
                         </div>
                     </div>
