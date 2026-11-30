@@ -1,172 +1,110 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { Home, PlusCircle, Activity, Users, RefreshCw, TrendingUp, Scale, LogOut, Calculator } from 'lucide-react';
-
+import { Home, PlusCircle, Activity, Users, TrendingUp, Scale, LogOut, Calculator, Menu, X } from 'lucide-react';
 import clsx from 'clsx';
 import { useStudent } from '../../context/StudentContext';
 import { useAuth } from '../../context/AuthContext';
 import styles from './Layout.module.css';
 
+const COACH_LINKS = [
+    { to: '/dashboard', label: 'Início', icon: Home },
+    { to: '/workouts', label: 'Treinos', icon: Activity },
+    { to: '/mesocycle-builder', label: 'Criar programa', short: 'Criar', icon: PlusCircle },
+    { to: '/performance', label: 'Desempenho', short: 'Evolução', icon: TrendingUp },
+    { to: '/weight', label: 'Avaliação corporal', short: 'Medidas', icon: Scale },
+    { to: '/calculator', label: 'Calculadoras', icon: Calculator },
+    { to: '/students', label: 'Gerenciar alunos', icon: Users }
+];
+const STUDENT_LINKS = [
+    { to: '/area-do-aluno', label: 'Início', icon: Home },
+    { to: '/aluno-planejamento', label: 'Planejamento', short: 'Treinos', icon: Activity },
+    { to: '/performance', label: 'Desempenho', short: 'Evolução', icon: TrendingUp },
+    { to: '/weight', label: 'Meu perfil', short: 'Perfil', icon: Scale }
+];
+
 const Layout = ({ children }) => {
     const { selectedStudentId, setSelectedStudentId } = useStudent();
-    const { session, role } = useAuth();
+    const { session, role, signOut } = useAuth();
     const location = useLocation();
     const navigate = useNavigate();
+    const [menuOpen, setMenuOpen] = useState(false);
+    const coach = role === 'professor';
+    const links = coach ? COACH_LINKS : STUDENT_LINKS;
+    const visible = Boolean(session && selectedStudentId);
+    const home = visible ? (coach ? '/dashboard' : '/area-do-aluno') : (session ? '/gateway' : '/');
+    const isWorkoutRoute = location.pathname.startsWith('/edit/') || location.pathname === '/workouts';
+    const extraActive = coach && links.slice(4).some(item => location.pathname === item.to);
+    useEffect(() => { setMenuOpen(false); }, [location.pathname, visible]);
+    useEffect(() => {
+        if (!menuOpen) return;
+        const close = e => { if (e.key === 'Escape') setMenuOpen(false); };
+        window.addEventListener('keydown', close);
+        return () => window.removeEventListener('keydown', close);
+    }, [menuOpen]);
 
-    const handleNavClick = (e) => {
-        if (!selectedStudentId) {
-            e.preventDefault();
-            alert("Por favor, selecione uma aluna na página inicial primeiro.");
+    const changeStudent = () => {
+        setMenuOpen(false);
+        setSelectedStudentId(null);
+        navigate('/gateway');
+    };
+    const logout = async () => {
+        setMenuOpen(false);
+        try {
+            await signOut();
+            setSelectedStudentId(null);
+            navigate('/');
+        } catch (error) {
+            console.error('Erro ao sair:', error);
+            alert('Não foi possível encerrar a sessão. Tente novamente.');
         }
     };
-
-    return (
-        <div className={styles.container}>
-            {/* Sidebar / Header */}
-            <aside className={styles.header}>
-                <div className={styles.logoAndNav}>
-                    {/* Logo */}
-                    <NavLink to="/" className={styles.logo}>
-                        <img src="/logo-jv.png" alt="JOÃO VICTOR PERSONAL TRAINER" className={styles.logoImage} />
-                        <div className={styles.logoText} style={{ display: 'flex', flexDirection: 'column', lineHeight: '1' }}>
-                            <span style={{ fontFamily: '"Orbitron", sans-serif', fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)', letterSpacing: '0.05em', textAlign: 'center' }}>
-                                JOÃO<br />VICTOR
-                            </span>
-                            <span style={{ fontFamily: '"Orbitron", sans-serif', fontSize: '0.5rem', fontWeight: 600, color: 'var(--accent-primary)', letterSpacing: '0.15em', textTransform: 'uppercase', marginTop: '4px', textAlign: 'center', lineHeight: '1.2' }}>
-                                PERSONAL<br />TRAINER
-                            </span>
-                        </div>
-                    </NavLink>
-
-                    {/* Desktop Navigation (Sidebar) */}
-                    {session && selectedStudentId && (
-                        <nav className={styles.nav} style={{ marginTop: '3rem' }}>
-                            {role === 'professor' ? (
-                                <>
-                                    {/* --- PROFESSOR MENU --- */}
-                                    <NavLink to="/dashboard" onClick={handleNavClick} className={({ isActive }) => clsx(styles.navLink, isActive && styles.active)}>
-                                        <Home size={24} />
-                                    </NavLink>
-                                    <NavLink to="/workouts" onClick={handleNavClick} className={({ isActive }) => clsx(styles.navLink, isActive && styles.active)}>
-                                        <Activity size={24} />
-                                    </NavLink>
-                                    <NavLink to="/mesocycle-builder" onClick={handleNavClick} className={({ isActive }) => clsx(styles.navLink, isActive && styles.active)}>
-                                        <PlusCircle size={24} />
-                                    </NavLink>
-                                    <NavLink to="/performance" onClick={handleNavClick} className={({ isActive }) => clsx(styles.navLink, isActive && styles.active)}>
-                                        <TrendingUp size={24} />
-                                    </NavLink>
-                                    <NavLink to="/weight" onClick={handleNavClick} className={({ isActive }) => clsx(styles.navLink, isActive && styles.active)}>
-                                        <Scale size={24} />
-                                    </NavLink>
-                                    <NavLink to="/calculator" onClick={handleNavClick} className={({ isActive }) => clsx(styles.navLink, isActive && styles.active)}>
-                                        <Calculator size={24} />
-                                    </NavLink>
-                                </>
-                            ) : (
-                                <>
-                                    {/* --- ALUNO MENU --- */}
-                                    {/* Início -> Area do Aluno */}
-                                    <NavLink to="/area-do-aluno" onClick={handleNavClick} className={({ isActive }) => clsx(styles.navLink, isActive && styles.active)} title="Página Inicial">
-                                        <Home size={24} />
-                                    </NavLink>
-                                    {/* Planejamento -> Calendário */}
-                                    <NavLink to="/aluno-planejamento" onClick={handleNavClick} className={({ isActive }) => clsx(styles.navLink, isActive && styles.active)} title="Planejamento">
-                                        <Activity size={24} />
-                                    </NavLink>
-                                    {/* Performance */}
-                                    <NavLink to="/performance" onClick={handleNavClick} className={({ isActive }) => clsx(styles.navLink, isActive && styles.active)} title="Performance">
-                                        <TrendingUp size={24} />
-                                    </NavLink>
-                                    {/* Perfil / Medidas Corporais */}
-                                    <NavLink to="/weight" onClick={handleNavClick} className={({ isActive }) => clsx(styles.navLink, isActive && styles.active)} title="Meu Perfil / Medidas">
-                                        <Scale size={24} />
-                                    </NavLink>
-                                </>
-                            )}
-
-                            {/* Exit Button - Last Slot */}
-                            <button
-                                onClick={() => {
-                                    setSelectedStudentId(null);
-                                    navigate('/gateway');
-                                }}
-                                className={styles.navLink}
-                                style={{ border: 'none', cursor: 'pointer', color: 'var(--text-muted)', marginTop: 'auto' }}
-                                title="Sair / Trocar Aluno"
-                            >
-                                <LogOut size={24} />
-                            </button>
-                        </nav>
-                    )}
-                </div>
-            </aside>
-
-            <main className={styles.main}>
-                {children}
-            </main>
-
-            {/* Mobile Bottom Nav */}
-            {session && selectedStudentId && (
-                <nav className={styles.mobileNav}>
-                    {role === 'professor' ? (
-                        <>
-                            <NavLink to="/dashboard" onClick={handleNavClick} className={({ isActive }) => clsx(styles.mobileNavItem, isActive && styles.active)}>
-                                <Home size={20} />
-                                <span>Início</span>
-                            </NavLink>
-                            <NavLink to="/workouts" onClick={handleNavClick} className={({ isActive }) => clsx(styles.mobileNavItem, isActive && styles.active)}>
-                                <Activity size={20} />
-                                <span>Treinos</span>
-                            </NavLink>
-                            <NavLink to="/mesocycle-builder" onClick={handleNavClick} className={({ isActive }) => clsx(styles.mobileNavItem, isActive && styles.active)}>
-                                <PlusCircle size={20} />
-                                <span>Criar</span>
-                            </NavLink>
-                            <NavLink to="/performance" onClick={handleNavClick} className={({ isActive }) => clsx(styles.mobileNavItem, isActive && styles.active)}>
-                                <TrendingUp size={20} />
-                                <span>Perf.</span>
-                            </NavLink>
-                            <NavLink to="/weight" onClick={handleNavClick} className={({ isActive }) => clsx(styles.mobileNavItem, isActive && styles.active)}>
-                                <Scale size={20} />
-                                <span>Peso</span>
-                            </NavLink>
-                        </>
-                    ) : (
-                        <>
-                            <NavLink to="/area-do-aluno" onClick={handleNavClick} className={({ isActive }) => clsx(styles.mobileNavItem, isActive && styles.active)}>
-                                <Home size={20} />
-                                <span>Início</span>
-                            </NavLink>
-                            <NavLink to="/aluno-planejamento" onClick={handleNavClick} className={({ isActive }) => clsx(styles.mobileNavItem, isActive && styles.active)}>
-                                <Activity size={20} />
-                                <span>Planejamento</span>
-                            </NavLink>
-                            <NavLink to="/performance" onClick={handleNavClick} className={({ isActive }) => clsx(styles.mobileNavItem, isActive && styles.active)}>
-                                <TrendingUp size={20} />
-                                <span>Perf.</span>
-                            </NavLink>
-                            <NavLink to="/weight" onClick={handleNavClick} className={({ isActive }) => clsx(styles.mobileNavItem, isActive && styles.active)}>
-                                <Scale size={20} />
-                                <span>Perfil</span>
-                            </NavLink>
-                            <button
-                                onClick={() => {
-                                    setSelectedStudentId(null);
-                                    navigate('/gateway');
-                                }}
-                                className={styles.mobileNavItem}
-                                style={{ background: 'none', border: 'none', color: 'var(--text-secondary)' }}
-                            >
-                                <LogOut size={20} />
-                                <span>Sair</span>
-                            </button>
-                        </>
-                    )}
-                </nav>
-            )}
-        </div>
-    );
+    const link = (item, mobile = false) => {
+        const Icon = item.icon;
+        return <NavLink key={item.to} to={item.to}
+            className={({isActive}) => clsx(mobile ? styles.mobileNavItem : styles.navLink,
+                (isActive || (isWorkoutRoute && item.to === (coach ? '/workouts' : '/aluno-planejamento'))) && styles.active)}
+            title={item.label} aria-label={item.label} onClick={() => setMenuOpen(false)}>
+            <Icon size={mobile ? 20 : 21} aria-hidden="true"/>
+            <span>{mobile ? (item.short || item.label) : item.label}</span>
+        </NavLink>;
+    };
+    return <div className={styles.container}>
+        <aside className={clsx(styles.header, !visible && styles.publicHeader)}>
+            <div className={styles.logoAndNav}>
+                <NavLink to={home} className={styles.logo} aria-label="João Victor Personal Trainer — início">
+                    <img src="/logo-jv.png" alt="" className={styles.logoImage}/>
+                    <span className={styles.logoText}><strong>JOÃO VICTOR</strong><small>PERSONAL TRAINER</small></span>
+                </NavLink>
+                {visible && <nav className={styles.nav} aria-label="Menu principal">
+                    <span className={styles.navCaption}>{coach ? 'ÁREA DO TREINADOR' : 'ÁREA DO ALUNO'}</span>
+                    {links.map(item => link(item))}
+                    <div className={styles.navFooter}>
+                        {coach && <button type="button" className={styles.navLink} onClick={changeStudent}><Users size={20}/><span>Trocar aluno</span></button>}
+                        <button type="button" className={styles.navLink} onClick={logout}><LogOut size={20}/><span>Sair</span></button>
+                    </div>
+                </nav>}
+            </div>
+            {visible && <span className={styles.mobileRole}>{coach ? 'Treinador' : 'Aluno'}</span>}
+        </aside>
+        <main className={clsx(styles.main, visible && styles.withNav)}>{children}</main>
+        {visible && <>
+            {menuOpen && <div className={styles.menuBackdrop} onClick={() => setMenuOpen(false)}>
+                <section className={styles.morePanel} aria-label="Mais opções" onClick={e => e.stopPropagation()}>
+                    <div className={styles.moreHead}><strong>Mais opções</strong><button type="button" onClick={() => setMenuOpen(false)} aria-label="Fechar menu"><X size={22}/></button></div>
+                    {coach && links.slice(4).map(item => link(item))}
+                    {coach && <button type="button" className={styles.navLink} onClick={changeStudent}><Users size={20}/><span>Trocar aluno</span></button>}
+                    <button type="button" className={styles.navLink} onClick={logout}><LogOut size={20}/><span>Sair</span></button>
+                </section>
+            </div>}
+            <nav className={styles.mobileNav} aria-label="Navegação móvel">
+                {links.slice(0,4).map(item => link(item,true))}
+                <button type="button" aria-expanded={menuOpen} onClick={() => setMenuOpen(v=>!v)}
+                    className={clsx(styles.mobileNavItem,(menuOpen||extraActive)&&styles.active)}>
+                    <Menu size={20}/><span>Mais</span>
+                </button>
+            </nav>
+        </>}
+    </div>;
 };
 
 export default Layout;
