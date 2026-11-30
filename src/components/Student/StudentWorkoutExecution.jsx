@@ -24,7 +24,7 @@ export default function StudentWorkoutExecution({
     );
     const sessionValid = (!hasValue(duration) || (valid(duration, 1, 1440) && Number.isInteger(number(duration)))) &&
         (!hasValue(effort) || valid(effort, 0, 10));
-    return <main className="page-container jv-execution">
+    return <div className="page-container jv-execution">
         <header className="jv-execution-head">
             <div><span className="jv-execution-kicker">JV PERFORMANCE / TREINO DO ALUNO</span>
                 <h1>Treino {category}</h1><p>{workoutDate.split('-').reverse().join('/')} · Musculação</p></div>
@@ -51,14 +51,14 @@ export default function StudentWorkoutExecution({
                             {[
                                 ['sets','Séries realizadas','numeric'],
                                 ['reps','Repetições / tempo por série','text'],
-                                ['load','Carga (kg)','decimal'],
+                                ['load','Carga final (kg)','decimal'],
                                 ['rpe','PSE (0–10)','decimal'],
                                 ['rir','RIR','numeric']
                             ].map(([field,label,mode]) => <label key={field}>{label}
                                 <input className="input" type="text" inputMode={mode} value={ex[field] ?? ''} placeholder="—" disabled={saving} onChange={e => onUpdate(index, field, e.target.value)}/>
                             </label>)}
                         </div>
-                        <small>Registre as repetições (ou tempo) e carga representativas das séries. PSE, RIR e carga podem ficar em branco quando não aplicáveis.</small>
+                        <small>Registre as repetições (ou tempo) e a carga final utilizada. Não é necessário informar cada série separadamente. PSE, RIR e carga podem ficar em branco quando não aplicáveis.</small>
                     </article>;
                 })}
                 {!canConfirm && <small role="status">Informe o número de séries e as repetições ou o tempo realizados; confira os demais valores.</small>}
@@ -92,5 +92,5 @@ export default function StudentWorkoutExecution({
                 <small>{!allConfirmed ? 'Confirme todos os blocos para finalizar.' : !sessionValid ? 'Confira a duração e a PSE.' : 'A finalização envia a sessão ao servidor.'}</small>
             </section>
         </>}
-    </main>;
+    </div>;
 }
