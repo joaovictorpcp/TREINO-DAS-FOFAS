@@ -726,7 +726,7 @@ const TrainingLog = () => {
         if (hydratedKey !== draftKey) return <div className="page-container"><p role="status">Carregando treino...</p></div>;
         return <StudentWorkoutExecution
             category={category} workoutDate={workoutDate} groups={progressGroups} currentGroup={currentGroup}
-            isConfirmed={isConfirmed} allConfirmed={allConfirmed} prescribed={workoutSource.exercises || []}
+            isConfirmed={isConfirmed} allConfirmed={allConfirmed} prescribed={workoutSource.exercises || []} prescription={prescription}
             onOpen={key => setActiveBlock(key)}
             onBack={() => { if (persistDraft(confirmed, null)) setActiveBlock(null); }}
             onUpdate={(index, field, value) => setExercises(prev => prev.map((ex,i) => i === index ? { ...ex, [field]: value.replace(',', '.') } : ex))}
