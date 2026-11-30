@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { Home, PlusCircle, Activity, Users, TrendingUp, Scale, LogOut, Calculator, Menu, X, Heart } from 'lucide-react';
+import { Home, PlusCircle, Activity, Users, TrendingUp, Scale, LogOut, Calculator, Menu, X, Heart, ClipboardList } from 'lucide-react';
 import clsx from 'clsx';
 import { useStudent } from '../../context/StudentContext';
 import { useAuth } from '../../context/AuthContext';
@@ -14,14 +14,16 @@ const COACH_LINKS = [
     { to: '/weight', label: 'Avaliação corporal', short: 'Medidas', icon: Scale },
     { to: '/calculator', label: 'Calculadoras', icon: Calculator },
     { to: '/students', label: 'Gerenciar alunos', icon: Users },
-    { to: '/perfil-esportivo', label: 'Perfil esportivo', icon: Heart }
+    { to: '/perfil-esportivo', label: 'Perfil esportivo', icon: Heart },
+    { to: '/avaliacoes-esportivas', label: 'Avaliações esportivas', icon: ClipboardList }
 ];
 const STUDENT_LINKS = [
     { to: '/area-do-aluno', label: 'Início', icon: Home },
     { to: '/aluno-planejamento', label: 'Planejamento', short: 'Treinos', icon: Activity },
     { to: '/performance', label: 'Desempenho', short: 'Evolução', icon: TrendingUp },
     { to: '/weight', label: 'Medidas corporais', short: 'Medidas', icon: Scale },
-    { to: '/perfil-esportivo', label: 'Perfil e recuperação', icon: Heart }
+    { to: '/perfil-esportivo', label: 'Perfil e recuperação', icon: Heart },
+    { to: '/avaliacoes-esportivas', label: 'Avaliações esportivas', icon: ClipboardList }
 ];
 
 const Layout = ({ children }) => {
