@@ -1,6 +1,8 @@
 import React,{useState} from 'react';
+import {useAuth} from '../context/AuthContext';
+import {useStudent} from '../context/StudentContext';
 import {Footprints,HeartPulse,Bike,Waves} from 'lucide-react';
-import {paceToSpeed,speedToPace,timeForDistance,formatPace,hrrBands,cyclingPowerBands,cssFromTests} from '../services/enduranceCalculators';
+import {paceToSpeed,speedToPace,timeForDistance,formatPace,hrrBands,cyclingPowerBands,cssFromTests,ageAt,latestWeight,ftpReference,compareFtp,powerStress,banisterTrimp} from '../services/enduranceCalculators';
 import './AthleteProfilePage.css';
 
 const fmt=(n,d=1)=>n==null?'—':Number(n).toLocaleString('pt-BR',{maximumFractionDigits:d});
@@ -12,6 +14,17 @@ export default function CalculatorPage(){
  const [pace,setPace]=useState(''),[speed,setSpeed]=useState(''),[km,setKm]=useState('21.0975');
  const [sport,setSport]=useState('running'),[rest,setRest]=useState(''),[runMax,setRunMax]=useState(''),[bikeMax,setBikeMax]=useState('');
  const [ftp,setFtp]=useState(''),[t400,setT400]=useState(''),[t200,setT200]=useState('');
+ const {role,session}=useAuth(),{students,selectedStudentId}=useStudent();
+ const athleteId=role==='aluno'?session?.user?.id:selectedStudentId;
+ const athlete=students.find(s=>s.id===athleteId);
+ const age=ageAt(athlete?.birthDate||athlete?.birth_date);
+ const sex=athlete?.gender;
+ const metric=latestWeight(athlete?.profile_data?.metrics);
+ const [weightInput,setWeightInput]=useState('');
+ const kg=weightInput!==''?weightInput:metric?.weight??'';
+ const comparison=compareFtp(ftp,kg,age,sex);
+ const [np,setNp]=useState(''),[bikeMinutes,setBikeMinutes]=useState(''),[hrMinutes,setHrMinutes]=useState(''),[avgHr,setAvgHr]=useState('');
+ const stress=powerStress(bikeMinutes,np,ftp),trimp=banisterTrimp(hrMinutes,avgHr,rest,sport==='running'?runMax:bikeMax,sex);
  const css=cssFromTests(t400,t200);
  const max=sport==='running'?runMax:bikeMax;
  return <div className="page-container jv-profile">
@@ -28,7 +41,19 @@ export default function CalculatorPage(){
  <div className="jv-profile-grid"><Field label="FC de repouso (bpm)" value={rest} onChange={setRest} type="number"/><Field label="FC máxima medida nesta modalidade" value={max} onChange={sport==='running'?setRunMax:setBikeMax} type="number"/></div>
  <Bands rows={hrrBands(rest,max)} unit="bpm"/>
  <small>FC alvo = FC repouso + fração × (FC máxima − FC repouso). Classificação de intensidade relativa ACSM, não zonas de limiar ventilatório ou lactato. Não é necessário realizar teste máximo para usar o site. <a href="https://doi.org/10.1249/MSS.0000000000003795" target="_blank" rel="noreferrer">Referência ACSM/ESSA</a>.</small></section>
- <section className="glass-panel jv-profile-section"><h2><Bike size={19}/> Ciclismo — potência</h2><Field label="FTP conhecido (watts)" value={ftp} onChange={setFtp} type="number"/><Bands rows={cyclingPowerBands(ftp)} unit="W"/><small>Referência Coggan, níveis 1–6 até 150% FTP. A potência neuromuscular não é definida por um percentual fixo. Não estima FTP pela frequência cardíaca. <a href="https://www.trainingpeaks.com/blog/power-training-levels/" target="_blank" rel="noreferrer">Método de referência</a>.</small></section>
+ <section className="glass-panel jv-profile-section"><h2><Bike size={19}/> Ciclismo — potência</h2><Field label="FTP conhecido (watts)" value={ftp} onChange={setFtp} type="number"/><Bands rows={cyclingPowerBands(ftp)} unit="W"/>
+ <div style={{borderTop:'1px solid var(--border-subtle)',paddingTop:14,display:'grid',gap:12}}>
+ <h2>Potência relativa (W/kg)</h2>
+ <p>{athlete?.name||'Atleta selecionado'} · {age===null?'Idade não cadastrada':age+' anos'} · {sex==='male'?'Masculino':sex==='female'?'Feminino':'Sexo não informado'}</p>
+ <div className="jv-profile-grid"><Field label="Peso corporal (kg)" value={String(kg)} onChange={setWeightInput} type="number"/><Output label="FTP relativo" value={comparison.ratio===null?'—':fmt(comparison.ratio,2)+' W/kg'}/></div>
+ <small>{weightInput!==''?'Peso informado manualmente para esta simulação.':metric?'Peso da última avaliação: '+metric.date.slice(0,10).split('-').reverse().join('/')+'.':'Sem avaliação de peso; informe manualmente.'} Idade e sexo vêm do cadastro. O cálculo é FTP ÷ peso, sem correção pela idade.</small>
+ <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',fontSize:'.85rem',textAlign:'left'}}><thead><tr>{['Faixa etária','Homens (W/kg)','Mulheres (W/kg)'].map(x=><th key={x} style={{padding:8,borderBottom:'1px solid var(--border-subtle)'}}>{x}</th>)}</tr></thead><tbody>{ftpReference.map(row=><tr key={row.age} style={{background:comparison.row===row?'rgba(212,255,0,.09)':'transparent'}}>{[row.age,fmt(row.male),fmt(row.female)].map((v,i)=><td key={i} style={{padding:8,borderBottom:'1px solid var(--border-subtle)'}}>{v}</td>)}</tr>)}</tbody></table></div>
+ {comparison.delta!==null?<p><strong>{Math.abs(comparison.delta)<.05?'Próximo da mediana':comparison.delta>0?'Acima da mediana':'Abaixo da mediana'}</strong> da amostra de {comparison.row.age} anos ({fmt(comparison.median)} W/kg). Diferença: {comparison.delta>0?'+':''}{fmt(comparison.delta,2)} W/kg. A potência relativa ajuda a interpretar esforços sustentados, principalmente subidas; técnica, terreno, equipamento e massa total também importam.</p>:<p>Informe FTP e peso e complete idade e sexo no cadastro para comparar com uma faixa disponível (18 anos ou mais).</p>}
+ <small>Medianas de uma amostra filtrada de atletas TrainerRoad, junho de 2026; não são normas clínicas, percentis individuais ou categorias oficiais de MTB. <a href="https://www.trainerroad.com/landing/watts-per-kilogram-calculator" target="_blank" rel="noreferrer">Fonte e metodologia</a>.</small>
+ <details><summary>Potência relativa por zona</summary>{comparison.ratio!==null?<div style={{display:'grid',gap:6,marginTop:10}}>{cyclingPowerBands(ftp).map(z=><div key={z.label} style={{display:'flex',justifyContent:'space-between',gap:8}}><span>{z.label}</span><strong>{fmt(z.low/Number(kg),2)}–{fmt(z.high/Number(kg),2)} W/kg</strong></div>)}</div>:<p>Informe FTP e peso.</p>}</details>
+ </div><small>Referência Coggan, níveis 1–6 até 150% FTP. A potência neuromuscular não é definida por um percentual fixo. Não estima FTP pela frequência cardíaca. <a href="https://www.trainingpeaks.com/blog/power-training-levels/" target="_blank" rel="noreferrer">Método de referência</a>.</small></section>
+ <section className="glass-panel jv-profile-section"><h2><Bike size={19}/> Carga externa — ciclismo</h2><div className="jv-profile-grid"><Field label="Duração da sessão (min)" type="number" value={bikeMinutes} onChange={setBikeMinutes}/><Field label="Potência normalizada (NP, W)" type="number" value={np} onChange={setNp}/></div><div className="jv-profile-grid"><Output label="Fator de intensidade (IF)" value={stress?fmt(stress.intensity,2):'—'}/><Output label="TSS de potência" value={stress?fmt(stress.tss,1):'—'}/></div><small>Usa o FTP informado acima. NP deve vir do dispositivo ou arquivo de potência; potência média não substitui NP. TSS = horas × IF² × 100. <a href="https://help.trainingpeaks.com/hc/en-us/articles/204071944-Training-Stress-Scores-TSS-Explained" target="_blank" rel="noreferrer">Referência</a>.</small></section>
+ <section className="glass-panel jv-profile-section"><h2><HeartPulse size={19}/> Carga interna — TRIMP de Banister</h2><div className="jv-profile-grid"><Field label="Duração (min)" type="number" value={hrMinutes} onChange={setHrMinutes}/><Field label="FC média (bpm)" type="number" value={avgHr} onChange={setAvgHr}/></div><Output label="TRIMP (UA)" value={trimp===null?'—':fmt(trimp,1)}/><small>Usa FC de repouso, FC máxima da modalidade selecionada acima e coeficientes originais por sexo cadastrado. Não calcula quando faltam parâmetros. É uma estimativa baseada na FC média, com limitações para intervalados, calor e deriva cardíaca. Não somar a TSS ou Session-RPE.</small></section>
  <section className="glass-panel jv-profile-section"><h2><Waves size={19}/> Natação — CSS</h2><div className="jv-profile-grid"><Field label="Tempo dos 400 m (min:ss)" value={t400} onChange={setT400} placeholder="8:00"/><Field label="Tempo dos 200 m (min:ss)" value={t200} onChange={setT200} placeholder="3:45"/></div><Output label="CSS estimado (min/100 m)" value={css===null?'—':formatPace(css)}/><small>Estimativa por dois esforços comparáveis: CSS = 200 m ÷ (tempo 400 m − tempo 200 m). O pace por 100 m é metade da diferença em segundos. Use resultados de testes já realizados em condições comparáveis; não exige teste máximo para usar a plataforma.</small></section>
  </div>;
 }
