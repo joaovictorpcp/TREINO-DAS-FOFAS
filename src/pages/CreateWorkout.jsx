@@ -9,6 +9,7 @@ import Modal from '../components/ui/Modal';
 import styles from './CreateWorkout.module.css';
 import StudentWorkoutExecution from '../components/Student/StudentWorkoutExecution';
 import { getEndurancePrescription, isPlannedEndurance, derivePace } from '../services/endurancePrescription';
+import { powerStress } from '../services/enduranceCalculators';
 
 import { useStudent } from '../context/StudentContext';
 
@@ -342,6 +343,9 @@ const TrainingLog = () => {
     const [distance, setDistance] = useState('');
     const [avgHr, setAvgHr] = useState('');
     const [avgWatts, setAvgWatts] = useState('');
+    const [normalizedPower, setNormalizedPower] = useState('');
+    const [sessionFtp, setSessionFtp] = useState('');
+    const powerResult = activityType === 'cycling' ? powerStress(durationMinutes,normalizedPower,sessionFtp) : null;
     const [avgPace, setAvgPace] = useState('');
     const [elevation, setElevation] = useState('');
 
@@ -431,6 +435,8 @@ const TrainingLog = () => {
                 setDistance(separateActual ? '' : (workoutToEdit.distance_km ?? ''));
                 setAvgHr(separateActual ? '' : (workoutToEdit.average_heart_rate ?? ''));
                 setAvgWatts(separateActual ? '' : (workoutToEdit.average_watts ?? ''));
+                setNormalizedPower(separateActual ? '' : (workoutToEdit.meta?.powerMetrics?.np ?? ''));
+                setSessionFtp(separateActual ? '' : (workoutToEdit.meta?.powerMetrics?.ftp ?? ''));
                 setAvgPace(separateActual ? '' : (workoutToEdit.average_pace ?? ''));
                 setElevation(separateActual ? '' : (workoutToEdit.elevation_gain ?? ''));
                 if (draftKey && workoutToEdit.status === 'planned' && (workoutToEdit.activity_type || 'weightlifting') === 'weightlifting') {
@@ -613,6 +619,7 @@ const TrainingLog = () => {
 
             } else {
                 // Cardio Logic
+                if (activityType === 'cycling' && [normalizedPower,sessionFtp].some(v => String(v??'').trim() !== '' && (!Number.isFinite(Number(v)) || Number(v)<=0))) { alert('NP e FTP, quando informados, devem ser positivos.'); return; }
                 if ([distance,avgHr,avgWatts,elevation].some(v => String(v??'').trim() !== '' && (!Number.isFinite(Number(v)) || Number(v)<0))) { alert('Confira os valores numéricos da execução.'); return; }
                 if (durationMinutes === '' || sessionRpe === '' || !Number.isFinite(Number(durationMinutes)) || Number(durationMinutes) <= 0 || !Number.isInteger(Number(durationMinutes)) || !Number.isFinite(Number(sessionRpe)) || Number(sessionRpe) < 0 || Number(sessionRpe) > 10) {
                     alert('Informe duração inteira positiva e PSE entre 0 e 10.');
@@ -642,7 +649,7 @@ const TrainingLog = () => {
                     average_pace: String(avgPace ?? '').trim() || derivePace(durationMinutes,distance,activityType),
                     elevation_gain: parseInt(elevation) || 0,
 
-                    meta: { ...(existingWorkoutCardio?.meta || {}), ...(prescription ? { prescription } : {}), mesocycle, week },
+                    meta: { ...(existingWorkoutCardio?.meta || {}), ...(prescription ? { prescription } : {}), ...(activityType === 'cycling' ? {powerMetrics:{np:normalizedPower === '' ? null : Number(normalizedPower),ftp:sessionFtp === '' ? null : Number(sessionFtp),if:powerResult?.intensity??null,tss:powerResult?.tss??null,method:'power-tss-v1'}} : {}), mesocycle, week },
                     studentId: resolvedStudentIdCardio,
                     exercises: []
                 };
@@ -1072,6 +1079,15 @@ const TrainingLog = () => {
                 </div>
             )}
 
+            {activityType === 'cycling' && <details className="glass-panel" style={{padding:16,marginTop:12}}>
+                <summary style={{cursor:'pointer',fontWeight:600}}>Potência avançada (opcional)</summary>
+                <p style={{fontSize:'.85rem',color:'var(--text-secondary)',margin:'10px 0'}}>Somente para sessões com potenciômetro. Informe a NP do dispositivo e o FTP válido na data da sessão. A potência média não é NP.</p>
+                <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,160px),1fr))',gap:12}}>
+                    <label>NP (W)<input className="input" type="number" min="1" step="any" value={normalizedPower} onChange={e=>setNormalizedPower(e.target.value)}/></label>
+                    <label>FTP (W)<input className="input" type="number" min="1" step="any" value={sessionFtp} onChange={e=>setSessionFtp(e.target.value)}/></label>
+                </div>
+                <p style={{marginTop:10}}>IF: {powerResult?powerResult.intensity.toFixed(2):'—'} · TSS: {powerResult?powerResult.tss.toFixed(1):'—'}</p>
+            </details>}
             {/* Common Data (Observations & Save) */}
             <div className="glass-panel" style={{ marginTop: '1.5rem', padding: '1.5rem' }}>
                 {activityType === 'weightlifting' && (
