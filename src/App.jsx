@@ -24,6 +24,7 @@ import StudentArea from './pages/StudentArea';
 import StudentPlanningPage from './pages/StudentPlanningPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
 import AthleteProfilePage from './pages/AthleteProfilePage';
+import SportAssessmentsPage from './pages/SportAssessmentsPage';
 
 function App() {
   return (
@@ -66,6 +67,7 @@ const MainContent = () => {
         <Route path="/edit/:id" element={<ProtectedRoute><CreateWorkout /></ProtectedRoute>} />
         <Route path="/performance" element={<ProtectedRoute><PerformancePage /></ProtectedRoute>} />
         <Route path="/perfil-esportivo" element={<ProtectedRoute><AthleteProfilePage /></ProtectedRoute>} />
+        <Route path="/avaliacoes-esportivas" element={<ProtectedRoute><SportAssessmentsPage /></ProtectedRoute>} />
         <Route path="/weight" element={<ProtectedRoute><WeightTrackerPage /></ProtectedRoute>} />
         <Route path="/calculator" element={<ProtectedRoute><CalculatorPage /></ProtectedRoute>} />
 
