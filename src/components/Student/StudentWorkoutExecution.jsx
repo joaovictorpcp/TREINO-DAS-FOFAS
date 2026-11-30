@@ -1,0 +1,96 @@
+import React from 'react';
+import { ArrowLeft, ChevronRight, CheckCircle2, Circle, Clock3, Dumbbell, Save } from 'lucide-react';
+import './StudentWorkoutExecution.css';
+
+const shown = value => value === '' || value == null ? '—' : String(value);
+const hasValue = value => value !== '' && value != null;
+const number = value => Number(String(value).replace(',', '.'));
+const valid = (value, min, max) => hasValue(value) && Number.isFinite(number(value)) && number(value) >= min && number(value) <= max;
+
+export default function StudentWorkoutExecution({
+    category, workoutDate, groups, currentGroup, isConfirmed, allConfirmed,
+    prescribed, onOpen, onBack, onUpdate, onConfirm, onFinish, saving,
+    notice, duration, setDuration, effort, setEffort, observations, setObservations
+}) {
+    const confirmedCount = groups.filter(isConfirmed).length;
+    const percent = groups.length ? Math.round(confirmedCount / groups.length * 100) : 0;
+    const original = ({ex, index}) => prescribed.find(p => p.id != null && p.id === ex.id) || prescribed[index] || ex;
+    const canConfirm = currentGroup && currentGroup.items.every(({ex}) =>
+        valid(ex.sets, 1, 100) && Number.isInteger(number(ex.sets)) &&
+        valid(ex.reps, 1, 1000) && Number.isInteger(number(ex.reps)) &&
+        (!hasValue(ex.load) || valid(ex.load, 0, 10000)) &&
+        (!hasValue(ex.rpe) || valid(ex.rpe, 0, 10)) &&
+        (!hasValue(ex.rir) || (valid(ex.rir, 0, 100) && Number.isInteger(number(ex.rir))))
+    );
+    const sessionValid = (!hasValue(duration) || (valid(duration, 1, 1440) && Number.isInteger(number(duration)))) &&
+        (!hasValue(effort) || valid(effort, 0, 10));
+    return <main className="page-container jv-execution">
+        <header className="jv-execution-head">
+            <div><span className="jv-execution-kicker">JV PERFORMANCE / TREINO DO ALUNO</span>
+                <h1>Treino {category}</h1><p>{workoutDate.split('-').reverse().join('/')} · Musculação</p></div>
+            <span className="jv-execution-status"><Clock3 size={15}/> Em andamento</span>
+        </header>
+        <section className="jv-execution-progress">
+            <div><strong>{confirmedCount} de {groups.length} blocos confirmados</strong><b>{percent}%</b></div>
+            <progress value={confirmedCount} max={groups.length || 1} aria-label="Progresso do treino"/>
+            <small role="status">{notice || 'O preenchimento é salvo neste navegador.'}</small>
+        </section>
+        {currentGroup ? <>
+            <button type="button" className="jv-execution-back" onClick={onBack} disabled={saving}><ArrowLeft size={19}/> Voltar ao treino completo</button>
+            <section className="jv-execution-editor">
+                <h2>{currentGroup.label}</h2>
+                {currentGroup.items.map(item => {
+                    const {ex,index} = item;
+                    const plan = original(item);
+                    return <article className="jv-execution-exercise" key={ex.id ?? index}>
+                        <h3>{ex.name}</h3>
+                        <p>Prescrito: {shown(plan.sets)} × {shown(plan.reps)} · Descanso: {shown(plan.rest)}</p>
+                        {hasValue(plan.load) && <p>Carga de referência: {plan.load} kg</p>}
+                        {hasValue(plan.targetRpe) && <p>PSE alvo: {plan.targetRpe}</p>}
+                        <div className="jv-execution-fields">
+                            {[
+                                ['sets','Séries realizadas','numeric'],
+                                ['reps','Repetições por série','numeric'],
+                                ['load','Carga (kg)','decimal'],
+                                ['rpe','PSE (0–10)','decimal'],
+                                ['rir','RIR','numeric']
+                            ].map(([field,label,mode]) => <label key={field}>{label}
+                                <input className="input" type="text" inputMode={mode} value={ex[field] ?? ''} placeholder="—" disabled={saving} onChange={e => onUpdate(index, field, e.target.value)}/>
+                            </label>)}
+                        </div>
+                        <small>Registre as repetições e carga representativas das séries. PSE, RIR e carga podem ficar em branco quando não aplicáveis.</small>
+                    </article>;
+                })}
+                {!canConfirm && <small role="status">Informe séries e repetições inteiras realizadas; confira os demais valores.</small>}
+                <button type="button" className="btn btn-primary jv-execution-primary" disabled={!canConfirm || saving} onClick={() => onConfirm(currentGroup)}><CheckCircle2 size={19}/> Confirmar {currentGroup.label.toLowerCase()}</button>
+            </section>
+        </> : <>
+            <section className="jv-execution-list" aria-label="Treino completo">
+                {groups.map(group => {
+                    const complete = isConfirmed(group);
+                    return <button key={group.key} type="button" className="jv-execution-block" onClick={() => onOpen(group.key)} disabled={saving}>
+                        <div className="jv-execution-block-head"><span className="jv-execution-block-label"><Dumbbell size={17}/> {group.label}</span>
+                            <span className={complete ? 'jv-execution-done' : 'jv-execution-pending'}>{complete ? <CheckCircle2 size={15}/> : <Circle size={15}/>} {complete ? 'Confirmado' : 'Pendente'}</span></div>
+                        {group.items.map(item => {
+                            const {ex,index} = item;
+                            const plan = original(item);
+                            return <div className="jv-execution-summary" key={ex.id ?? index}><div><strong>{ex.name}</strong><p>Prescrito: {shown(plan.sets)} × {shown(plan.reps)} · {shown(plan.rest)} descanso</p>
+                                {complete && <p>Realizado: {shown(ex.sets)} × {shown(ex.reps)} · {hasValue(ex.load) ? ex.load + ' kg' : 'Carga —'} · PSE {shown(ex.rpe)} · RIR {shown(ex.rir)}</p>}</div><ChevronRight size={19}/></div>;
+                        })}
+                    </button>;
+                })}
+                {!groups.length && <p>Nenhum exercício prescrito neste treino.</p>}
+            </section>
+            <section className="jv-execution-editor">
+                <h2>Resumo da sessão</h2>
+                <div className="jv-execution-fields">
+                    <label>Duração total (min)<input className="input" type="text" inputMode="numeric" value={duration} disabled={saving} onChange={e => setDuration(e.target.value)}/></label>
+                    <label>PSE da sessão (0–10)<input className="input" type="text" inputMode="decimal" value={effort} disabled={saving} onChange={e => setEffort(e.target.value)}/></label>
+                </div>
+                <label>Observações<textarea className="input" rows={3} value={observations} disabled={saving} onChange={e => setObservations(e.target.value)} placeholder="Como foi o treino?"/></label>
+                <button type="button" className="btn btn-primary jv-execution-primary" disabled={!allConfirmed || !sessionValid || saving} onClick={onFinish}><Save size={19}/> {saving ? 'Salvando...' : 'Finalizar treino'}</button>
+                <small>{!allConfirmed ? 'Confirme todos os blocos para finalizar.' : !sessionValid ? 'Confira a duração e a PSE.' : 'A finalização envia a sessão ao servidor.'}</small>
+            </section>
+        </>}
+    </main>;
+}
