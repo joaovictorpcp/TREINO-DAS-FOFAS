@@ -293,6 +293,33 @@ const MesocycleBuilder = () => {
     // Treino ativo no momento
     const currentWorkout = baseWorkouts.find(w => w.id === activeTab) || baseWorkouts[0];
     const currentType = modalityOf(currentWorkout);
+    const preview = (() => {
+        if (!config.startDate || !Number.isInteger(config.weeks) || config.weeks < 1 || config.weeks > 24) return [];
+        const start = new Date(config.startDate + 'T12:00:00');
+        if (!Number.isFinite(start.getTime())) return [];
+        const dateKey = d => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+        return Array.from({length:config.weeks},(_,i)=>{
+            const weekStart = new Date(start); weekStart.setDate(start.getDate()+i*7);
+            const weekEnd = new Date(weekStart); weekEnd.setDate(weekStart.getDate()+6);
+            const row = {week:i+1, start:dateKey(weekStart), end:dateKey(weekEnd), total:0, run:0, bike:0, swim:0, strength:0, runKm:0, bikeMin:0, swimM:0};
+            for (const w of baseWorkouts) {
+                const o=w.weekOverrides?.[i+1] || {};
+                if (o.skip) continue;
+                for (const day of w.scheduledDays) {
+                    const d=new Date(weekStart);d.setDate(d.getDate()+(day-d.getDay()+7)%7);
+                    if (config.targetDate && dateKey(d)>config.targetDate) continue;
+                    row.total++;
+                    switch (modalityOf(w)) {
+                        case 'running': row.run++; row.runKm+=Math.max(0,Number(o.distance||w.distance)||0); break;
+                        case 'cycling': row.bike++; row.bikeMin+=Math.max(0,Number(o.duration||w.duration)||0); break;
+                        case 'swimming': row.swim++; row.swimM+=Math.max(0,Number(o.distance||w.distance)||0); break;
+                        case 'weightlifting': row.strength++; break;
+                    }
+                }
+            }
+            return row;
+        });
+    })();
 
     return (
         <div className={`page-container animate-fade-in ${styles.container}`}>
@@ -872,6 +899,16 @@ const MesocycleBuilder = () => {
                                     </>}
                                 </div>;
                             })}
+                        </details>
+                        <details className="glass-panel" style={{padding:16,marginBottom:16}}>
+                            <summary style={{cursor:'pointer',fontWeight:700}}>Revisão do calendário · {preview.reduce((sum,row)=>sum+row.total,0)} sessões</summary>
+                            <div style={{overflowX:'auto',marginTop:12}}>
+                                <table style={{width:'100%',borderCollapse:'collapse',whiteSpace:'nowrap',fontSize:'.8rem',textAlign:'left'}}>
+                                    <thead><tr>{['Semana','Início','Corrida (km / sessões)','Bike (min / sessões)','Natação (m / sessões)','Força','Total'].map(t=><th key={t} style={{padding:8,borderBottom:'1px solid var(--border-subtle)'}}>{t}</th>)}</tr></thead>
+                                    <tbody>{preview.map(row=><tr key={row.week}>{[row.week,row.start.split('-').reverse().join('/'),row.runKm.toFixed(1)+' / '+row.run,row.bikeMin+' / '+row.bike,row.swimM+' / '+row.swim,row.strength,row.total].map((v,i)=><td key={i} style={{padding:8,borderBottom:'1px solid var(--border-subtle)'}}>{v}</td>)}</tr>)}</tbody>
+                                </table>
+                            </div>
+                            <small>Os totais consideram os dias selecionados, ajustes por semana e a data-limite. Um volume zero pode significar que a sessão foi prescrita apenas por tempo ou distância.</small>
                         </details>
                         <p style={{color:'var(--text-secondary)',fontSize:'.85rem'}}>A criação grava todas as sessões no calendário do aluno selecionado. Revise as datas e os volumes antes de confirmar.</p>
                         {/* ── Botão Finalizar ── */}
