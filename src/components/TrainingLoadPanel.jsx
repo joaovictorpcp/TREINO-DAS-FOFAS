@@ -1,11 +1,19 @@
 import React,{useMemo,useState} from 'react';
 import {ResponsiveContainer,ComposedChart,Line,Bar,XAxis,YAxis,CartesianGrid,Tooltip,Legend} from 'recharts';
-import {analyzeSessions,MODALITIES} from '../services/trainingLoad';
+import {analyzeSessions,MODALITIES,workoutDay} from '../services/trainingLoad';
+import {powerStress} from '../services/enduranceCalculators';
 const fmt = n => n==null?'—':Number(n).toLocaleString('pt-BR',{maximumFractionDigits:1});
 export default function TrainingLoadPanel({workouts,studentId}) {
   const [sport,setSport]=useState('all');
   const [period,setPeriod]=useState(28);
   const data=useMemo(()=>analyzeSessions(workouts,studentId,sport),[workouts,studentId,sport]);
+  const bikePower = useMemo(()=>{
+    const cutoff=new Date();cutoff.setDate(cutoff.getDate()-6);
+    const key=cutoff.getFullYear()+'-'+String(cutoff.getMonth()+1).padStart(2,'0')+'-'+String(cutoff.getDate()).padStart(2,'0');
+    const rows=data.sessions.filter(w=>w.activity_type==='cycling'&&workoutDay(w)>=key);
+    const known=rows.map(w=>({w,result:powerStress(w.duration_minutes,w.meta?.powerMetrics?.np,w.meta?.powerMetrics?.ftp)})).filter(x=>x.result);
+    return {total:rows.length,known:known.length,tss:known.reduce((sum,x)=>sum+x.result.tss,0)};
+  },[data]);
   const hasData=data.known>0;
   const current=data.latest;
   const metrics=[['Carga 7 dias',data.known7?fmt(data.last7):'—','UA registradas'],
@@ -47,6 +55,10 @@ export default function TrainingLoadPanel({workouts,studentId}) {
         <small>{x.measured?fmt(x.load)+' UA':'Carga não registrada'} · {x.measured}/{x.count} sessões</small>
       </div>)}
     </div>
+    {(sport==='all'||sport==='cycling')&&<div style={{padding:14,border:'1px solid var(--border-subtle)',borderRadius:12,display:'grid',gap:6}}>
+      <strong>Ciclismo · TSS de potência (7 dias)</strong><strong style={{fontSize:'1.5rem'}}>{bikePower.known?fmt(bikePower.tss):'—'}</strong>
+      <small>{bikePower.known}/{bikePower.total} sessões com NP e FTP registrados. Total parcial quando faltam dados. Não somar com Session-RPE.</small>
+    </div>}
     <small style={{color:'var(--text-muted)',lineHeight:1.6}}>Método: Foster et al. (2001), Haddad et al. (2017). Médias exponenciais de 7/42 dias são uma escolha de monitoramento da JV, sem limiares clínicos. <a href="https://pubmed.ncbi.nlm.nih.gov/11708692/" target="_blank" rel="noreferrer">Referência original</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/29163016/" target="_blank" rel="noreferrer">Revisão</a>.</small>
   </section>;
 }
