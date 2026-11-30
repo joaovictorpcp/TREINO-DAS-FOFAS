@@ -741,6 +741,7 @@ export const WorkoutProvider = ({ children }) => {
   const createMesocycle = async (programData) => {
     const { name, weeks, baseWorkouts, studentId, startDate } = programData;
     const newWorkouts = [];
+    const programId = crypto.randomUUID();
 
     // Ensure we have a valid session user
     if (!session?.user) {
@@ -779,6 +780,14 @@ export const WorkoutProvider = ({ children }) => {
       weekStart.setDate(startObj.getDate() + (w - 1) * 7);
 
       baseWorkouts.forEach((base, index) => {
+        const override = base.weekOverrides?.[w] || {};
+        if (override.skip) return;
+        const modality = base.activityType || programData.activityType || 'weightlifting';
+        if (!['weightlifting','running','cycling','swimming'].includes(modality)) throw new Error('Modalidade inválida.');
+        const duration = override.duration || base.duration_minutes;
+        const distance = override.distance || base.distance_km;
+        const effort = override.rpe || base.session_rpe;
+        const mainSet = override.mainSet || base.main_set_description || '';
         // Determine targets: either explicit multiple days, explicit single day, or fallback
         let targetDays = [];
 
@@ -790,7 +799,7 @@ export const WorkoutProvider = ({ children }) => {
 
         // Helper to create workout for a specific date
         const createWorkoutForDate = (dateObj) => {
-          const exercises = base.exercises.map(ex => ({
+          const exercises = (modality === 'weightlifting' ? (base.exercises || []) : []).map(ex => ({
             id: crypto.randomUUID(),
             name: ex.name,
             sets: ex.sets,
@@ -807,6 +816,8 @@ export const WorkoutProvider = ({ children }) => {
             targetRpe: ex.targetRpe || '' // Ex: 'PSE 8', 'PSE 7-8', 'Técnica'
           }));
 
+          const localDate = dateObj.getFullYear() + '-' + String(dateObj.getMonth()+1).padStart(2,'0') + '-' + String(dateObj.getDate()).padStart(2,'0');
+          if (programData.targetDate && localDate > programData.targetDate) return;
           newWorkouts.push({
             // Let database generate ID? No, we need it for state maybe. 
             // Currently schema allows gen_random_uuid().
@@ -824,17 +835,31 @@ export const WorkoutProvider = ({ children }) => {
             date: dateObj.toISOString(),
             status: 'planned',
 
-            activity_type: programData.activityType || 'weightlifting',
-            duration_minutes: base.duration_minutes === "" || base.duration_minutes == null ? null : parseInt(base.duration_minutes),
-            distance_km: base.distance_km === "" || base.distance_km == null ? null : parseFloat(base.distance_km),
-            session_rpe: base.session_rpe === "" || base.session_rpe == null ? null : parseFloat(base.session_rpe),
-            drills_description: base.drills_description,
-            main_set_description: base.main_set_description,
+            activity_type: modality,
+            category: base.name,
+            duration_minutes: modality === 'weightlifting' || duration === '' || duration == null ? null : Math.round(Number(duration)),
+            distance_km: modality === 'weightlifting' || distance === '' || distance == null ? null : Number(distance),
+            session_rpe: modality === 'weightlifting' || effort === '' || effort == null ? null : Number(effort),
+            drills_description: base.drills_description || '',
+            main_set_description: mainSet,
 
             meta: {
               mesocycle: nextMesoNum,
               week: w,
               programName: name,
+              programId,
+              objective: programData.objective || '',
+              phase: programData.phase || '',
+              targetDate: programData.targetDate || null,
+              prescription: {
+                duration: modality === 'weightlifting' ? null : (duration || null),
+                distance: modality === 'weightlifting' ? null : (distance || null),
+                distanceUnit: modality === 'swimming' ? 'm' : 'km',
+                effort: modality === 'weightlifting' ? null : (effort || null),
+                drills: base.drills_description || '',
+                mainSet,
+                subtitle: base.subtitle || ''
+              },
               category: base.name, // Moved to meta
               scheduledDay: dateObj.getDay() // Moved to meta
             },
@@ -862,6 +887,7 @@ export const WorkoutProvider = ({ children }) => {
       });
     }
 
+    if (!newWorkouts.length) throw new Error('O programa não contém sessões dentro do período.');
     // --- BULK INSERT TO DB ---
     try {
       setLoading(true);
