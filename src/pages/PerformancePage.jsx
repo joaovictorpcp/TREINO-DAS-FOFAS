@@ -3,6 +3,7 @@ import React, { useMemo, useState } from 'react';
 import { useWorkout } from '../context/WorkoutContext';
 import { useStudent } from '../context/StudentContext';
 import { useAuth } from '../context/AuthContext';
+import TrainingLoadPanel from '../components/TrainingLoadPanel';
 import {
     ResponsiveContainer, ComposedChart, Line, Area, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, BarChart
 } from 'recharts';
@@ -27,8 +28,9 @@ const StatCard = ({ title, value, label, color, icon: Icon }) => (
 
 const PerformancePage = () => {
     const { getPMCData, workouts } = useWorkout(); // Access workouts directly
-    const { selectedStudentId, currentStudent } = useStudent();
-    const { role } = useAuth();
+    const { selectedStudentId: coachStudentId, currentStudent } = useStudent();
+    const { role, session } = useAuth();
+    const selectedStudentId = role === 'aluno' ? session?.user?.id : coachStudentId;
 
     const [reportPeriod, setReportPeriod] = useState('month'); // 'month', 'last30', 'prev_month', 'all'
     const [notes, setNotes] = useState('');
@@ -162,32 +164,10 @@ const PerformancePage = () => {
         };
     }, [workouts, selectedStudentId]);
 
-    // Form Status Logic - Zonas Fisiológicas do TSB (Padrão Coggan / TrainingPeaks)
-    let formStatus = "Zona Neutra / Manutenção";
-    let formColor = "#64748B";
-    let formDescription = "Equilíbrio entre condicionamento e fadiga. Nível de prontidão estável.";
-
-    if (latest.form > 25) {
-        formStatus = "Transição / Perda de Condicionamento";
-        formColor = "#60a5fa";
-        formDescription = "Fadiga muito baixa por descanso prolongado. Pode haver destreinamento se mantido.";
-    } else if (latest.form >= 10) {
-        formStatus = "Fresco / Pico de Performance (Apto a Testes)";
-        formColor = "#10b981";
-        formDescription = "Atleta totalmente descansado(a) e com máximo rendimento para testes de carga e recordes pessoais.";
-    } else if (latest.form >= -10) {
-        formStatus = "Zona Neutra / Apto a Treinar";
-        formColor = "#22c55e";
-        formDescription = "Balanço equilibrado. O atleta está apto para treinar com boa intensidade e recuperação adequada.";
-    } else if (latest.form >= -30) {
-        formStatus = "Zona Ótima de Estímulo / Carga Alta";
-        formColor = "#f59e0b";
-        formDescription = "Zona ideal de sobrecarga progressiva onde ocorrem as maiores adaptações e hipertrofia. Monitorar recuperação.";
-    } else {
-        formStatus = "Fadiga Extrema / Risco de Lesão";
-        formColor = "#ef4444";
-        formDescription = "Sobrecarga aguda severa. Risco crítico de overtraining e lesões articulares/musculares. Recomenda-se deload ou descanso.";
-    }
+    // Preserve the historical index, without clinical or performance guarantees.
+    const formStatus = !pmcData.length ? 'Sem histórico' : latest.form > 0 ? 'Crônica acima da aguda' : latest.form < 0 ? 'Aguda acima da crônica' : 'Índices próximos';
+    const formColor = '#a1a1aa';
+    const formDescription = 'Índice histórico adaptado da JV. Não indica sozinho aptidão para treinar, risco de lesão ou prontidão para testes máximos.';
 
     if (!selectedStudentId) return <div className="p-8">Selecione um aluno.</div>;
 
@@ -198,9 +178,13 @@ const PerformancePage = () => {
                 <h1 style={{ fontSize: '2.5rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '0.5rem', lineHeight: '1.1', letterSpacing: '-0.02em' }}>
                     Performance de {currentStudent?.name || 'Aluno'}
                 </h1>
-                <p style={{ color: 'var(--text-secondary)', fontSize: '1.1rem' }}>Análise de Carga Crônica (Fitness) vs Aguda (Fadiga)</p>
+                <p style={{ color: 'var(--text-secondary)', fontSize: '1.1rem' }}>Carga interna, evolução e frequência dos treinamentos</p>
             </header>
 
+            <TrainingLoadPanel workouts={workouts} studentId={selectedStudentId}/>
+            <details className="glass-panel" style={{padding:'clamp(12px,3vw,24px)',minWidth:0}}>
+                <summary style={{cursor:'pointer',fontWeight:700,marginBottom:20}}>Índice histórico JV — consultar modelo anterior</summary>
+                <p style={{color:'var(--text-secondary)',lineHeight:1.6,marginBottom:20}}>Cálculo legado mantido para comparação com o histórico. A escala adaptada não equivale a TSS validado e apresenta uma descontinuidade na normalização; não compare diretamente com o novo Session-RPE.</p>
             {/* STATS GRID - Responsive via flex/grid */}
             <div style={{
                 display: 'grid',
@@ -354,7 +338,7 @@ const PerformancePage = () => {
                         <div style={{ minWidth: '12px', height: '12px', background: '#3b82f6', opacity: 0.2, border: '2px solid #3b82f6', marginTop: '4px', borderRadius: '4px' }}></div>
                         <div>
                             <span style={{ color: 'var(--text-primary)', fontWeight: 700, display: 'block', marginBottom: '4px' }}>Fitness (CTL) — Carga Crônica</span>
-                            <span style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: '1.5' }}>Representa o condicionamento acumulado nos últimos 42 dias. Subidas graduais indicam evolução sólida sem sobrecarga desnecessária.</span>
+                            <span style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: '1.5' }}>Média exponencial do índice histórico com constante de 42 dias; não é uma medida direta de condicionamento.</span>
                         </div>
                     </div>
 
@@ -363,7 +347,7 @@ const PerformancePage = () => {
                         <div style={{ minWidth: '12px', height: '12px', background: '#f43f5e', marginTop: '4px', borderRadius: '50%' }}></div>
                         <div>
                             <span style={{ color: 'var(--text-primary)', fontWeight: 700, display: 'block', marginBottom: '4px' }}>Fadiga (ATL) — Carga Aguda</span>
-                            <span style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: '1.5' }}>Cansaço gerado pelos treinos recentes (média dos últimos 7 dias). Sobe rapidamente com treinos intensos e cai nos descansos.</span>
+                            <span style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: '1.5' }}>Média exponencial do índice histórico com constante de 7 dias; não mede diretamente a fadiga.</span>
                         </div>
                     </div>
 
@@ -371,57 +355,15 @@ const PerformancePage = () => {
                     <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
                         <div style={{ minWidth: '12px', height: '2px', background: '#10b981', borderTop: '2px dashed #10b981', marginTop: '10px' }}></div>
                         <div>
-                            <span style={{ color: 'var(--text-primary)', fontWeight: 700, display: 'block', marginBottom: '4px' }}>Forma (TSB) — Prontidão Física</span>
-                            <span style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: '1.5' }}>Balanço do Estresse de Treino (CTL - ATL). Define se o atleta está descansado, na faixa ideal de estímulo ou em fadiga excessiva.</span>
+                            <span style={{ color: 'var(--text-primary)', fontWeight: 700, display: 'block', marginBottom: '4px' }}>Forma (TSB) — Balanço do índice</span>
+                            <span style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: '1.5' }}>Diferença entre os dois índices históricos, sem classificação clínica ou prescrição automática.</span>
                         </div>
                     </div>
 
                 </div>
             </div>
 
-            {/* TABELA DE ZONAS DO TSB / RISCO DE LESÃO */}
-            <div className="glass-panel" style={{
-                padding: '24px',
-                borderRadius: '16px',
-                marginBottom: '4rem',
-                border: '1px solid var(--border-subtle)'
-            }}>
-                <h4 style={{ margin: '0 0 1rem 0', fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <AlertCircle size={18} color="var(--accent-primary)" />
-                    Zonas de Prontidão Física e Risco de Lesão (TSB)
-                </h4>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
-                    <div style={{ padding: '14px', borderRadius: '12px', background: 'rgba(96, 165, 250, 0.08)', border: '1px solid rgba(96, 165, 250, 0.25)' }}>
-                        <div style={{ fontWeight: 700, color: '#60a5fa', fontSize: '0.9rem', marginBottom: '4px' }}>TSB &gt; +25</div>
-                        <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.85rem' }}>Transição / Destreino</div>
-                        <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '4px', lineHeight: 1.4 }}>Muito tempo sem estímulo adequado. Queda de condicionamento físico.</div>
-                    </div>
-
-                    <div style={{ padding: '14px', borderRadius: '12px', background: 'rgba(16, 185, 129, 0.08)', border: '1px solid rgba(16, 185, 129, 0.25)' }}>
-                        <div style={{ fontWeight: 700, color: '#10b981', fontSize: '0.9rem', marginBottom: '4px' }}>TSB: +10 a +25</div>
-                        <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.85rem' }}>Fresco / Pico de Performance</div>
-                        <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '4px', lineHeight: 1.4 }}>Fadiga mínima e fitness preservado. Ideal para quebra de recordes pessoais (1RM).</div>
-                    </div>
-
-                    <div style={{ padding: '14px', borderRadius: '12px', background: 'rgba(34, 197, 94, 0.08)', border: '1px solid rgba(34, 197, 94, 0.25)' }}>
-                        <div style={{ fontWeight: 700, color: '#22c55e', fontSize: '0.9rem', marginBottom: '4px' }}>TSB: -10 a +10</div>
-                        <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.85rem' }}>Zona Neutra / Apto a Treinar</div>
-                        <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '4px', lineHeight: 1.4 }}>Recuperação balanceada. Prontidão plena para treinar com intensidade programada.</div>
-                    </div>
-
-                    <div style={{ padding: '14px', borderRadius: '12px', background: 'rgba(245, 158, 11, 0.08)', border: '1px solid rgba(245, 158, 11, 0.25)' }}>
-                        <div style={{ fontWeight: 700, color: '#f59e0b', fontSize: '0.9rem', marginBottom: '4px' }}>TSB: -30 a -10</div>
-                        <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.85rem' }}>Zona Ótima de Estímulo</div>
-                        <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '4px', lineHeight: 1.4 }}>Sobrecarga progressiva produtiva. É onde ocorrem os ganhos de força e hipertrofia.</div>
-                    </div>
-
-                    <div style={{ padding: '14px', borderRadius: '12px', background: 'rgba(239, 68, 68, 0.08)', border: '1px solid rgba(239, 68, 68, 0.25)' }}>
-                        <div style={{ fontWeight: 700, color: '#ef4444', fontSize: '0.9rem', marginBottom: '4px' }}>TSB &lt; -30</div>
-                        <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.85rem' }}>Fadiga Extrema / Risco Lesivo</div>
-                        <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '4px', lineHeight: 1.4 }}>Sobrecarga aguda severa. Risco crítico de overtraining e lesões. Exige deload ou repouso.</div>
-                    </div>
-                </div>
-            </div>
+            </details>
 
             {/* 3. DAYS GRAPH */}
             <div style={{ marginTop: '0' }}>
