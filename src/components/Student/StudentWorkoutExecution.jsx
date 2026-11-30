@@ -17,7 +17,7 @@ export default function StudentWorkoutExecution({
     const original = ({ex, index}) => prescribed.find(p => p.id != null && p.id === ex.id) || prescribed[index] || ex;
     const canConfirm = currentGroup && currentGroup.items.every(({ex}) =>
         valid(ex.sets, 1, 100) && Number.isInteger(number(ex.sets)) &&
-        valid(ex.reps, 1, 1000) && Number.isInteger(number(ex.reps)) &&
+        String(ex.reps ?? '').trim().length > 0 &&
         (!hasValue(ex.load) || valid(ex.load, 0, 10000)) &&
         (!hasValue(ex.rpe) || valid(ex.rpe, 0, 10)) &&
         (!hasValue(ex.rir) || (valid(ex.rir, 0, 100) && Number.isInteger(number(ex.rir))))
@@ -50,7 +50,7 @@ export default function StudentWorkoutExecution({
                         <div className="jv-execution-fields">
                             {[
                                 ['sets','Séries realizadas','numeric'],
-                                ['reps','Repetições por série','numeric'],
+                                ['reps','Repetições / tempo por série','text'],
                                 ['load','Carga (kg)','decimal'],
                                 ['rpe','PSE (0–10)','decimal'],
                                 ['rir','RIR','numeric']
@@ -58,10 +58,10 @@ export default function StudentWorkoutExecution({
                                 <input className="input" type="text" inputMode={mode} value={ex[field] ?? ''} placeholder="—" disabled={saving} onChange={e => onUpdate(index, field, e.target.value)}/>
                             </label>)}
                         </div>
-                        <small>Registre as repetições e carga representativas das séries. PSE, RIR e carga podem ficar em branco quando não aplicáveis.</small>
+                        <small>Registre as repetições (ou tempo) e carga representativas das séries. PSE, RIR e carga podem ficar em branco quando não aplicáveis.</small>
                     </article>;
                 })}
-                {!canConfirm && <small role="status">Informe séries e repetições inteiras realizadas; confira os demais valores.</small>}
+                {!canConfirm && <small role="status">Informe o número de séries e as repetições ou o tempo realizados; confira os demais valores.</small>}
                 <button type="button" className="btn btn-primary jv-execution-primary" disabled={!canConfirm || saving} onClick={() => onConfirm(currentGroup)}><CheckCircle2 size={19}/> Confirmar {currentGroup.label.toLowerCase()}</button>
             </section>
         </> : <>
