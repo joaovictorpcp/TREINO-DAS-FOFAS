@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { Home, PlusCircle, Activity, Users, TrendingUp, Scale, LogOut, Calculator, Menu, X } from 'lucide-react';
+import { Home, PlusCircle, Activity, Users, TrendingUp, Scale, LogOut, Calculator, Menu, X, Heart } from 'lucide-react';
 import clsx from 'clsx';
 import { useStudent } from '../../context/StudentContext';
 import { useAuth } from '../../context/AuthContext';
@@ -13,13 +13,15 @@ const COACH_LINKS = [
     { to: '/performance', label: 'Desempenho', short: 'Evolução', icon: TrendingUp },
     { to: '/weight', label: 'Avaliação corporal', short: 'Medidas', icon: Scale },
     { to: '/calculator', label: 'Calculadoras', icon: Calculator },
-    { to: '/students', label: 'Gerenciar alunos', icon: Users }
+    { to: '/students', label: 'Gerenciar alunos', icon: Users },
+    { to: '/perfil-esportivo', label: 'Perfil esportivo', icon: Heart }
 ];
 const STUDENT_LINKS = [
     { to: '/area-do-aluno', label: 'Início', icon: Home },
     { to: '/aluno-planejamento', label: 'Planejamento', short: 'Treinos', icon: Activity },
     { to: '/performance', label: 'Desempenho', short: 'Evolução', icon: TrendingUp },
-    { to: '/weight', label: 'Meu perfil', short: 'Perfil', icon: Scale }
+    { to: '/weight', label: 'Medidas corporais', short: 'Medidas', icon: Scale },
+    { to: '/perfil-esportivo', label: 'Perfil e recuperação', icon: Heart }
 ];
 
 const Layout = ({ children }) => {
@@ -33,7 +35,7 @@ const Layout = ({ children }) => {
     const visible = Boolean(session && selectedStudentId);
     const home = visible ? (coach ? '/dashboard' : '/area-do-aluno') : (session ? '/gateway' : '/');
     const isWorkoutRoute = location.pathname.startsWith('/edit/') || location.pathname === '/workouts';
-    const extraActive = coach && links.slice(4).some(item => location.pathname === item.to);
+    const extraActive = links.slice(4).some(item => location.pathname === item.to);
     useEffect(() => { setMenuOpen(false); }, [location.pathname, visible]);
     useEffect(() => {
         if (!menuOpen) return;
@@ -91,7 +93,7 @@ const Layout = ({ children }) => {
             {menuOpen && <div className={styles.menuBackdrop} onClick={() => setMenuOpen(false)}>
                 <section className={styles.morePanel} aria-label="Mais opções" onClick={e => e.stopPropagation()}>
                     <div className={styles.moreHead}><strong>Mais opções</strong><button type="button" onClick={() => setMenuOpen(false)} aria-label="Fechar menu"><X size={22}/></button></div>
-                    {coach && links.slice(4).map(item => link(item))}
+                    {links.slice(4).map(item => link(item))}
                     {coach && <button type="button" className={styles.navLink} onClick={changeStudent}><Users size={20}/><span>Trocar aluno</span></button>}
                     <button type="button" className={styles.navLink} onClick={logout}><LogOut size={20}/><span>Sair</span></button>
                 </section>
