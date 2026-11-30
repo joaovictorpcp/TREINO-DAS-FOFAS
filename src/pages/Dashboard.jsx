@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useWorkout } from '../context/WorkoutContext';
 import { useStudent } from '../context/StudentContext';
 import { useAuth } from '../context/AuthContext';
-import { Trophy, Rocket, Bike, Footprints, Waves } from 'lucide-react';
+import { Trophy, Rocket, Bike, Footprints, Waves, CalendarDays, CheckCircle2, Clock3, TrendingUp } from 'lucide-react';
 import styles from './Dashboard.module.css';
 
 const Dashboard = () => {
@@ -76,7 +76,7 @@ const Dashboard = () => {
     const weeklyStatus = useMemo(() => {
         if (!activeId) return [];
         const today = new Date();
-        const dayOfWeek = today.getDay(); // 0 (Sun) - 6 (Sat)
+        const dayOfWeek = (today.getDay() + 6) % 7; // Monday = 0
         const startOfWeek = new Date(today);
         startOfWeek.setDate(today.getDate() - dayOfWeek);
         startOfWeek.setHours(0, 0, 0, 0);
@@ -113,6 +113,24 @@ const Dashboard = () => {
         }
         return days;
     }, [workouts, selectedStudentId]);
+
+    // Weekly metrics use only the selected athlete's sessions, not the entire roster.
+    const weeklySummary = useMemo(() => {
+        if (!activeId) return { total: 0, completed: 0, pending: 0, adherence: null };
+        const start = new Date();
+        start.setHours(0,0,0,0);
+        start.setDate(start.getDate() - ((start.getDay()+6)%7));
+        const end = new Date(start);
+        end.setDate(end.getDate()+7);
+        const now = new Date();
+        now.setHours(23,59,59,999);
+        const sessions = workouts.filter(w => w.studentId === activeId && new Date(w.date) >= start && new Date(w.date) < end);
+        const isDone = w => ['completed','done','finished'].includes(String(w.status || '').toLowerCase()) || w.isCompleted === true;
+        const completed = sessions.filter(isDone).length;
+        const due = sessions.filter(w => new Date(w.date) <= now);
+        return { total:sessions.length, completed, pending:sessions.length-completed,
+            adherence:due.length ? Math.round(due.filter(isDone).length / due.length * 100) : null };
+    }, [workouts, activeId]);
 
     // --- HERO LOGIC ---
     const heroContent = useMemo(() => {
@@ -328,13 +346,27 @@ const Dashboard = () => {
                             )}
                         </div>
                         <div className={styles.subtitle} style={{ marginTop: '4px', color: 'var(--text-secondary)' }}>
-                            Foco na execução hoje.
+                            Acompanhe as sessões e a evolução do atleta.
                         </div>
                     </div>
                 </div>
             </header>
 
-            <section style={{ maxWidth: '800px', margin: '0 auto' }}>
+            <section className={styles.coachDashboard}>
+                <div className={styles.overviewHead}>
+                    <div><span className={styles.kicker}>ACOMPANHAMENTO INDIVIDUAL</span><h2 className={styles.sectionHeading}>Visão da semana</h2><p>Segunda a domingo · atleta selecionado</p></div>
+                    <button type="button" className="btn btn-primary" onClick={() => navigate('/mesocycle-builder')}>Criar programa</button>
+                </div>
+                <div className={styles.metricsGrid}>
+                    {[
+                        {label:'Sessões da semana', value:weeklySummary.total, icon:CalendarDays, hint:'Planejadas e realizadas'},
+                        {label:'Concluídas', value:weeklySummary.completed, icon:CheckCircle2, hint:'Sessões registradas'},
+                        {label:'Restantes', value:weeklySummary.pending, icon:Clock3, hint:'Ainda não concluídas'},
+                        {label:'Adesão até hoje', value:weeklySummary.adherence === null ? '—' : weeklySummary.adherence + '%', icon:TrendingUp, hint:'Sessões previstas até hoje'}
+                    ].map(({label,value,icon:Icon,hint}) => <article className={styles.metricCard} key={label}>
+                        <Icon size={20} aria-hidden="true"/><span>{label}</span><strong>{value}</strong><small>{hint}</small>
+                    </article>)}
+                </div>
 
                 {/* MISSED WORKOUT ALERT */}
                 {missedStats.count > 0 && (
