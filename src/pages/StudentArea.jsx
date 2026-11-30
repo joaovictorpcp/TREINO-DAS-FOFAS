@@ -3,7 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { useStudent } from '../context/StudentContext';
 import { useWorkout } from '../context/WorkoutContext';
 import { useNavigate } from 'react-router-dom';
-import { LogOut, Trophy, Rocket, Bike, Footprints, Waves } from 'lucide-react';
+import { LogOut, Trophy, Rocket, Bike, Footprints, Waves, Clock3, ChevronRight } from 'lucide-react';
 import styles from './Dashboard.module.css';
 
 const StudentArea = () => {
@@ -14,6 +14,18 @@ const StudentArea = () => {
     const workouts = useMemo(() => Array.isArray(context.workouts) ? context.workouts : [], [context.workouts]);
 
     const activeId = session?.user?.id;
+    // Resume only drafts belonging to this authenticated student.
+    const hasDraft = workout => {
+        if (!activeId || workout.studentId !== activeId || workout.status !== 'planned') return false;
+        try {
+            const raw = localStorage.getItem('jv:workout-draft:v2:' + activeId + ':' + workout.id);
+            const draft = raw ? JSON.parse(raw) : null;
+            return Boolean(draft && Array.isArray(draft.exercises) &&
+                (Object.keys(draft.confirmed || {}).length || draft.exercises.some((ex,i) =>
+                    ['sets','reps','load','rpe','rir'].some(k => String(ex[k] ?? '') !== String(workout.exercises?.[i]?.[k] ?? '')))));
+        } catch { return false; }
+    };
+    const resumable = workouts.filter(hasDraft).sort((a,b) => new Date(b.date) - new Date(a.date));
     const studentData = useMemo(() => students.find(s => s.id === activeId), [students, activeId]);
 
     const currentStudent = useMemo(() => {
@@ -97,7 +109,7 @@ const StudentArea = () => {
             const isPast = dTime < todayTime;
 
             const dayWorkouts = workouts.filter(w =>
-                new Date(w.date).toDateString() === d.toDateString()
+                w.studentId === activeId && new Date(w.date).toDateString() === d.toDateString()
             );
 
             let status = 'neutral';
@@ -125,6 +137,7 @@ const StudentArea = () => {
         today.setHours(0, 0, 0, 0);
 
         const validWorkouts = workouts
+            .filter(w => w.studentId === activeId)
             .filter(w => {
                 const d = new Date(w.date);
                 d.setHours(0, 0, 0, 0);
@@ -348,7 +361,7 @@ const StudentArea = () => {
                     {workout.status === 'completed' ? 'VER DETALHES' : (
                         <>
                             <Rocket size={18} />
-                            INICIAR
+                            {hasDraft(workout) ? 'CONTINUAR' : 'INICIAR'}
                         </>
                     )}
                 </button>
@@ -390,7 +403,7 @@ const StudentArea = () => {
                             )}
                         </div>
                         <div className={styles.subtitle} style={{ marginTop: '4px', color: 'var(--text-secondary)' }}>
-                            Foco na execução hoje.
+                            Seu treino, no seu ritmo.
                         </div>
                     </div>
                     <button
@@ -407,7 +420,16 @@ const StudentArea = () => {
                 </div>
             </header>
 
-            <section style={{ maxWidth: '800px', margin: '0 auto' }}>
+            <section className={styles.studentDashboard}>
+                {resumable.length > 0 && <section className={styles.resumeSection} aria-label="Treinos em andamento">
+                    <h2 className={styles.sectionHeading}>Continue de onde parou</h2>
+                    {resumable.map(w => <button type="button" key={w.id} className={styles.resumeCard} onClick={() => navigate('/edit/' + w.id)}>
+                        <span className={styles.resumeIcon}><Clock3 size={22}/></span>
+                        <span className={styles.resumeText}><strong>{w.name || 'Treino ' + (w.category || '')}</strong>
+                        <small>{new Date(w.date).toLocaleDateString('pt-BR')} · Rascunho neste dispositivo</small></span>
+                        <ChevronRight size={20}/>
+                    </button>)}
+                </section>}
 
                 {/* MISSED WORKOUT ALERT */}
                 {missedStats.count > 0 && (
