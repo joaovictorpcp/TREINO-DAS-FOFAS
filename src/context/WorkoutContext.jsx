@@ -129,8 +129,11 @@ export const WorkoutProvider = ({ children }) => {
 
       if (error) throw error;
       setWorkouts(prev => [{ ...data, studentId: data.student_id }, ...prev]);
+      return true;
     } catch (error) {
       console.error('Error adding workout:', error);
+      alert('Erro ao salvar treino: ' + (error.message || JSON.stringify(error)));
+      return false;
     }
   };
 
@@ -431,9 +434,11 @@ export const WorkoutProvider = ({ children }) => {
           return [{ ...data, studentId: data.student_id }, ...prev];
         }
       });
+      return true;
     } catch (error) {
       console.error('Error updating workout:', error);
       alert('Erro ao salvar treino: ' + (error.message || JSON.stringify(error)));
+      return false;
     }
   };
 
