@@ -2,6 +2,7 @@ import React,{useEffect,useState} from 'react';
 import {supabase} from '../services/supabase';
 import {useAuth} from '../context/AuthContext';
 import {methods,limits,defaultPercent,targetFor,targetLabel,referencesFor,recentVolume} from '../services/prescriptionTargets';
+import {resolveVolume} from '../services/structuredWorkout';
 const enabled=import.meta.env.VITE_ATHLETE_PROFILE_ENABLED==='true';
 export function usePrescriptionReferences(athleteId){
  const {session,role}=useAuth(),uid=session?.user?.id;
@@ -30,7 +31,8 @@ export default function PrescriptionAssistant({sport,workout,athleteId,workouts,
  const options=referencesFor(refs.profile,refs.rows,sport,method,exercise?.name||'');
  const target=targetFor({sport,method,reference,rest,low,high,source,date,exercise:exercise?.name||''});
  const history=recentVolume(workouts,athleteId,sport);
- const base=sport==='cycling'?workout.duration:sport==='weightlifting'?1:workout.distance;
+ const resolved=resolveVolume(workout,workout.weekOverrides?.[1]||{},sport);
+ const base=sport==='weightlifting'?1:resolved.valid?(sport==='cycling'?resolved.duration:resolved.distance):null;
  const baseNum=Number(base);
  const selectMethod=m=>{setMethod(m);setLow(String(defaultPercent[m][0]));setHigh(String(defaultPercent[m][1]));setReference('');setRest('');setSource('manual');setDate('');};
  const editReference=v=>{setReference(v);setSource('manual');setDate('');};
