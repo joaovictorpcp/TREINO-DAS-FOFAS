@@ -10,6 +10,7 @@ import styles from './CreateWorkout.module.css';
 import StudentWorkoutExecution from '../components/Student/StudentWorkoutExecution';
 import { getEndurancePrescription, isPlannedEndurance, derivePace } from '../services/endurancePrescription';
 import { powerStress } from '../services/enduranceCalculators';
+import ActivityImport from '../components/Student/ActivityImport';
 
 import { useStudent } from '../context/StudentContext';
 
@@ -343,6 +344,7 @@ const TrainingLog = () => {
     const [distance, setDistance] = useState('');
     const [avgHr, setAvgHr] = useState('');
     const [avgWatts, setAvgWatts] = useState('');
+    const [activityImport,setActivityImport]=useState(null);
     const [normalizedPower, setNormalizedPower] = useState('');
     const [sessionFtp, setSessionFtp] = useState('');
     const powerResult = activityType === 'cycling' ? powerStress(durationMinutes,normalizedPower,sessionFtp) : null;
@@ -413,6 +415,7 @@ const TrainingLog = () => {
                 if (initialized.current === initKey) return;
                 initialized.current = initKey;
                 setHydratedKey(null);
+                setActivityImport(null);
                 setConfirmed({});
                 setActiveBlock(null);
                 setIsEditing(true);
@@ -649,7 +652,7 @@ const TrainingLog = () => {
                     average_pace: String(avgPace ?? '').trim() || derivePace(durationMinutes,distance,activityType),
                     elevation_gain: parseInt(elevation) || 0,
 
-                    meta: { ...(existingWorkoutCardio?.meta || {}), ...(prescription ? { prescription } : {}), ...(activityType === 'cycling' ? {powerMetrics:{np:normalizedPower === '' ? null : Number(normalizedPower),ftp:sessionFtp === '' ? null : Number(sessionFtp),if:powerResult?.intensity??null,tss:powerResult?.tss??null,method:'power-tss-v1'}} : {}), mesocycle, week },
+                    meta: { ...(existingWorkoutCardio?.meta || {}), ...(activityImport?.sport===activityType ? { activityImport: {format:activityImport.format, importedAt:activityImport.importedAt, cadenceReported:activityImport.cadence, sourceTimeKind:activityImport.timeKind, sourceSeconds:activityImport.seconds} } : {}), ...(prescription ? { prescription } : {}), ...(activityType === 'cycling' ? {powerMetrics:{np:normalizedPower === '' ? null : Number(normalizedPower),ftp:sessionFtp === '' ? null : Number(sessionFtp),if:powerResult?.intensity??null,tss:powerResult?.tss??null,method:'power-tss-v1'}} : {}), mesocycle, week },
                     studentId: resolvedStudentIdCardio,
                     exercises: []
                 };
@@ -1030,6 +1033,16 @@ const TrainingLog = () => {
                         {prescription.legacy && <small style={{color:'var(--text-secondary)'}}>Prescrição recuperada do planejamento antigo. Apenas os campos existentes são exibidos.</small>}
                         {plannedCardio && <small style={{color:'var(--text-secondary)'}}>Preencha abaixo apenas os dados realmente executados.</small>}
                     </section>}
+                    <ActivityImport key={String(id||'new')+':'+activityType} sport={activityType} workoutDate={workoutDate} disabled={saving} onApply={(fields,summary)=>{
+                        if(fields.duration!==null)setDurationMinutes(String(fields.duration));
+                        if(fields.distance!==null)setDistance(String(fields.distance));
+                        if(fields.hr!==null)setAvgHr(String(fields.hr));
+                        if(fields.power!==null)setAvgWatts(String(fields.power));
+                        if(fields.np!==null)setNormalizedPower(String(fields.np));
+                        if(fields.ascent!==null)setElevation(String(fields.ascent));
+                        if(fields.distance!==null||fields.duration!==null)setAvgPace('');
+                        setActivityImport({sport:activityType,format:summary.format,importedAt:new Date().toISOString(),cadence:summary.cadence,timeKind:summary.timeKind,seconds:summary.seconds});
+                    }}/>
                     <h3 style={{fontSize:'1rem',marginBottom:12}}>{plannedCardio ? 'O que foi realizado' : 'Dados da execução'}</h3>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%,200px), 1fr))', gap: '1rem' }}>
                         {/* Essential Fields */}
