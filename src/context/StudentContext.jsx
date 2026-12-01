@@ -13,7 +13,7 @@ export const useStudent = () => {
 };
 
 export const StudentProvider = ({ children }) => {
-    const { session } = useAuth();
+    const { session, role } = useAuth();
     const [students, setStudents] = useState([]);
     const [loading, setLoading] = useState(true);
 
@@ -23,21 +23,22 @@ export const StudentProvider = ({ children }) => {
 
     useEffect(() => {
         // Se for aluno logado, o ID selecionado deve ser sempre o dele mesmo
-        if (session?.user && session?.user?.user_metadata?.role === 'aluno') {
+        if (session?.user && role === 'aluno') {
             setSelectedStudentId(session.user.id);
         }
-    }, [session]);
+        else if(!session?.user) setSelectedStudentId(null);
+    }, [session?.user?.id,role]);
 
     useEffect(() => {
         let channel;
-        if (session?.user) {
+        if (session?.user && ['aluno','professor'].includes(role)) {
             fetchStudents();
 
             // Real-time synchronization
             channel = supabase
                 .channel('public:profiles')
                 .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, (payload) => {
-                    console.log('Realtime update on profiles:', payload);
+                    // Do not log profile payloads.
                     fetchStudents();
                 })
                 .subscribe();
@@ -51,16 +52,14 @@ export const StudentProvider = ({ children }) => {
                 supabase.removeChannel(channel);
             }
         };
-    }, [session]);
+    }, [session?.user?.id,role]);
 
     const fetchStudents = async () => {
         try {
             setLoading(true);
-            const { data, error } = await supabase
-                .from('profiles')
-                .select('*')
-                .eq('role', 'aluno')
-                .order('id', { ascending: false });
+            let query=supabase.from('profiles').select('*').eq('role','aluno');
+            if(role==='aluno')query=query.eq('id',session.user.id);
+            const {data,error}=await query.order('id',{ascending:false});
 
             if (error) throw error;
 
@@ -70,6 +69,7 @@ export const StudentProvider = ({ children }) => {
                 return {
                     ...s,
                     ...pData,
+                    id:s.id,role:s.role,
                     // Garante consistência de campos chaves
                     birthDate: s.birthDate || s.birth_date || pData.birthDate || pData.birth_date || '',
                     gender: s.gender || pData.gender || '',
@@ -113,6 +113,7 @@ export const StudentProvider = ({ children }) => {
             ...(student.profile_data || {}),
             ...profileUpdates
         };
+        if (goal !== undefined) mergedProfileData.goal = goal;
         if (gender !== undefined) mergedProfileData.gender = gender;
         if (birthDate !== undefined || birth_date !== undefined) {
             mergedProfileData.birthDate = birthDate || birth_date;
