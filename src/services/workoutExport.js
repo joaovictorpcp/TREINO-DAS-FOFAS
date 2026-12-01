@@ -1,5 +1,6 @@
 import {getEndurancePrescription} from './endurancePrescription.js';
 import {fitCrc} from './activityImport.js';
+import {targetLabel} from './prescriptionTargets.js';
 const sports={running:1,cycling:2,swimming:5};
 const labels={running:'Corrida',cycling:'Ciclismo',swimming:'Natação',weightlifting:'Musculação'};
 const positive=v=>v!=null&&String(v).trim()!==''&&Number.isFinite(Number(v))&&Number(v)>0;
@@ -12,6 +13,7 @@ export function workoutText(w){
  if(p.effort!=null&&String(p.effort)!=='')lines.push('PSE alvo: '+p.effort);
  if(p.pace)lines.push('Pace: '+p.pace);
  if(p.heartRate)lines.push('FC alvo: '+p.heartRate+' bpm');
+ if(targetLabel(p.intensityTarget))lines.push('Intensidade alvo: '+targetLabel(p.intensityTarget));
  if(p.subtitle)lines.push(p.subtitle);
  if(p.drills)lines.push('Aquecimento: '+p.drills);
  if(p.mainSet)lines.push('Parte principal: '+p.mainSet);
@@ -20,8 +22,13 @@ export function workoutText(w){
 }
 export function defaultSteps(w){
  const p=getEndurancePrescription(w)||{};
- if(positive(p.distance))return [{name:nameOf(w),kind:'distance',value:Number(p.distance)*(w.activity_type==='swimming'?1:1000),intensity:'active',target:'open',low:'',high:''}];
- if(positive(p.duration))return [{name:nameOf(w),kind:'time',value:Number(p.duration)*60,intensity:'active',target:'open',low:'',high:''}];
+ const t=p.intensityTarget;
+ // An overall intensity is not a structured interval. Keep default open when a detailed main set exists.
+ const candidate=t?.sport===w.activity_type&&w.activity_type!=='swimming'&&!String(p.mainSet||'').trim()?
+ (t.kind==='pace'?{target:'speed',low:3600/t.high,high:3600/t.low}:['hr','power'].includes(t.kind)?{target:t.kind,low:t.low,high:t.high}:null):null;
+ const base={name:nameOf(w),intensity:'active',target:'open',low:'',high:''};
+ const step=positive(p.distance)?{...base,kind:'distance',value:Number(p.distance)*(w.activity_type==='swimming'?1:1000)}:positive(p.duration)?{...base,kind:'time',value:Number(p.duration)*60}:null;
+ if(step)return [candidate&&validSteps([{...step,...candidate}],w.activity_type)?{...step,...candidate}:step];
  return [];
 }
 const enc=new TextEncoder();
