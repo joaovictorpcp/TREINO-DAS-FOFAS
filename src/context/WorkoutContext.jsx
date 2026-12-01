@@ -17,7 +17,11 @@ export const useWorkout = () => {
 };
 
 export const WorkoutProvider = ({ children }) => {
-  const { session } = useAuth();
+  const { session,role } = useAuth();
+  const uid=session?.user?.id;
+  const coach=role==='professor'&&!!uid;
+  const athlete=role==='aluno'&&!!uid;
+  const canEdit=w=>!!w&&(coach?w.user_id===uid:athlete&&(w.studentId??w.student_id)===uid);
   const [workouts, setWorkouts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -26,14 +30,13 @@ export const WorkoutProvider = ({ children }) => {
     let channel;
     let fetchTimeout;
 
-    if (session?.user) {
+    if (coach||athlete) {
       fetchWorkouts();
 
       // Real-time synchronization
       channel = supabase
         .channel('public:workouts')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'workouts' }, (payload) => {
-          console.log('Realtime update on workouts:', payload);
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'workouts', filter: (coach?'user_id':'student_id')+'=eq.'+uid }, () => {
           // Debounce the fetch to prevent overload during bulk inserts (e.g Mesocycle Generation)
           clearTimeout(fetchTimeout);
           fetchTimeout = setTimeout(() => {
@@ -51,7 +54,7 @@ export const WorkoutProvider = ({ children }) => {
         supabase.removeChannel(channel);
       }
     };
-  }, [session]);
+  }, [uid,role]);
 
   const fetchWorkouts = async () => {
     try {
@@ -68,7 +71,7 @@ export const WorkoutProvider = ({ children }) => {
       const { data, error } = await supabase
         .from('workouts')
         .select('*')
-        .or(`student_id.eq.${session.user.id},user_id.eq.${session.user.id}`)
+        .eq(coach?'user_id':'student_id',uid)
         .order('date', { ascending: false }); // Latest first
 
       if (error) {
@@ -91,7 +94,7 @@ export const WorkoutProvider = ({ children }) => {
   };
 
   const addWorkout = async (workout) => {
-    if (!session?.user) return;
+    if (!coach&&!(athlete&&workout.studentId===uid)) return false;
 
     // Ação Exigida: Trava de Segurança
     if (!workout.studentId) {
@@ -121,6 +124,7 @@ export const WorkoutProvider = ({ children }) => {
     // Remove client-side only fields that might conflict or aren't columns
     delete newWorkout.id; // DB generates ID usually, but we can pass it if we want. Schema uses gen_random_uuid()
     delete newWorkout.studentId; // Mapped to student_id
+    newWorkout.user_id=uid;newWorkout.student_id=workout.studentId;
 
     try {
       const { data, error } = await supabase
@@ -335,7 +339,7 @@ export const WorkoutProvider = ({ children }) => {
   // --- PERFORMANCE LOGIC END ---
 
   const bulkAddWorkouts = async (newWorkouts) => {
-    if (!session?.user || newWorkouts.length === 0) return;
+    if (!coach || !Array.isArray(newWorkouts)||newWorkouts.length === 0) return false;
 
     const formattedWorkouts = newWorkouts.map(w => ({
       user_id: session.user.id,
@@ -389,6 +393,9 @@ export const WorkoutProvider = ({ children }) => {
       }
 
       const existing = workouts.find(w => w.id === id);
+      if(!canEdit(existing))throw Error('Treino não autorizado.');
+      if(dbData.student_id&&dbData.student_id!==(existing.studentId??existing.student_id))throw Error('Não é permitido transferir a sessão para outro atleta.');
+      delete dbData.user_id;delete dbData.created_at;
 
       // Auto-fill student_id from existing state if missing (Common in partial updates like Drag & Drop)
       if (!dbData.student_id) {
@@ -415,7 +422,7 @@ export const WorkoutProvider = ({ children }) => {
       // Remove the 'id' field from the payload for the UPDATE (it's in the .eq() filter).
       const { id: _removeId, ...updatePayload } = dbData;
 
-      let query = supabase.from('workouts').update(updatePayload).eq('id', id);
+      let query = supabase.from('workouts').update(updatePayload).eq('id', id).eq(coach?'user_id':'student_id',uid);
       if (expectedPlanned) {
         const uid=session?.user?.id;
         if (!uid || expectedPlanned.studentId!==uid || updatePayload.student_id!==uid) throw new Error('Sessão de outro aluno.');
@@ -450,7 +457,7 @@ export const WorkoutProvider = ({ children }) => {
 
   // Coach-only planned prescription update. Never routes through the completion handler.
   const updatePlannedWorkout = async (workout, patch) => {
-    if (!session?.user?.id || workout?.user_id !== session.user.id || workout?.status !== 'planned') {
+    if (!coach || workout?.user_id !== uid || workout?.status !== 'planned') {
       return {ok:false,message:'Apenas o autor pode ajustar uma sessão ainda planejada.'};
     }
     const allowed = ['date','duration_minutes','distance_km','session_rpe','main_set_description','drills_description','exercises','meta'];
@@ -470,59 +477,38 @@ export const WorkoutProvider = ({ children }) => {
   };
 
   const deleteWorkout = async (id) => {
+    if(!coach||!canEdit(workouts.find(w=>w.id===id)))return false;
     try {
       const { error } = await supabase
         .from('workouts')
         .delete()
-        .eq('id', id);
+        .eq('id', id).eq('user_id',uid).select('id').maybeSingle();
 
       if (error) throw error;
-      setWorkouts(prev => prev.filter(w => w.id !== id));
+      await fetchWorkouts();
+      return true;
     } catch (error) {
       console.error('Error deleting workout:', error);
     }
   };
 
-  const clearWorkouts = async (studentId = null) => {
-    try {
-      let query = supabase.from('workouts').delete();
-
-      if (studentId) {
-        query = query.eq('student_id', studentId);
-      } else {
-        // Safety: without studentId, this deletes ALL workouts for the user (due to RLS)
-        // Maybe this is intended for "Clear All Data" button
-        query = query.neq('id', '00000000-0000-0000-0000-000000000000'); // Delete all
-      }
-
-      const { error } = await query;
-      if (error) throw error;
-
-      if (studentId) {
-        setWorkouts(prev => prev.filter(w => w.studentId !== studentId)); // studentId is cleaner in frontend
-        // Note: DB returns student_id, but we need to check how we stored it in state.
-        // fetch returns object with keys as column names (student_id).
-        // So we should filter by student_id or map it.
-        // Let's assume state has snake_case keys now? Yes, data from fetch has snake_case.
-        setWorkouts(prev => prev.filter(w => w.student_id !== studentId));
-      } else {
-        setWorkouts([]);
-      }
-    } catch (error) {
-      console.error('Error clearing workouts:', error);
-    }
+  // No unrestricted deletion from the browser. Require explicit selected IDs instead.
+  const clearWorkouts = async () => {
+    alert('Exclusão global desativada. Selecione explicitamente os treinos que deseja remover.');
+    return false;
   };
 
   const bulkDeleteWorkouts = async (ids) => {
-    if (!ids || ids.length === 0) return;
+    if (!coach||!Array.isArray(ids)||!ids.length||ids.some(id=>!canEdit(workouts.find(w=>w.id===id))))return false;
     try {
       const { error } = await supabase
         .from('workouts')
         .delete()
-        .in('id', ids);
+        .in('id', ids).eq('user_id',uid);
 
       if (error) throw error;
-      setWorkouts(prev => prev.filter(w => !ids.includes(w.id)));
+      await fetchWorkouts();
+      return true;
     } catch (error) {
       console.error('Error bulk deleting:', error);
       alert('Erro ao excluir treinos em massa.');
@@ -530,7 +516,7 @@ export const WorkoutProvider = ({ children }) => {
   };
 
   const bulkDuplicateWorkouts = async (ids, targetDateStr = null) => {
-    if (!ids || ids.length === 0) return;
+    if (!coach||!Array.isArray(ids)||!ids.length||ids.some(id=>!canEdit(workouts.find(w=>w.id===id))))return false;
     try {
       const selectedWorkouts = workouts.filter(w => ids.includes(w.id));
       const newWorkouts = selectedWorkouts.map(w => {
@@ -619,7 +605,7 @@ export const WorkoutProvider = ({ children }) => {
 
   const generateFullMesocycle = async (baseWorkout) => {
     // 1. Check Auth
-    if (!session?.user) return;
+    if (!coach) return false;
 
     const newWorkouts = [];
     const baseDate = new Date(baseWorkout.date);
@@ -683,7 +669,7 @@ export const WorkoutProvider = ({ children }) => {
   };
 
   const mirrorWeekToMonth = async (studentId, mesocycle) => {
-    if (!session?.user) return;
+    if (!coach) return false;
 
     // 1. Get Week 1 Workouts for this Student & Mesocycle
     const week1Workouts = workouts.filter(w =>
@@ -771,8 +757,8 @@ export const WorkoutProvider = ({ children }) => {
     const programId = crypto.randomUUID();
 
     // Ensure we have a valid session user
-    if (!session?.user) {
-      alert("Erro: Você precisa estar logado para criar um mesociclo.");
+    if (!coach) {
+      alert("Apenas um treinador verificado pode criar programas.");
       return;
     }
 
@@ -954,7 +940,7 @@ export const WorkoutProvider = ({ children }) => {
   };
 
   const importMesocycle = async (fromStudentId, toStudentId, mesocycleNumber, keepData = false) => {
-    if (!session?.user) return;
+    if (!coach) return false;
 
     // 1. Get Source Workouts
     const sourceWorkouts = workouts.filter(w =>
@@ -1051,7 +1037,7 @@ export const WorkoutProvider = ({ children }) => {
   };
 
   const duplicateMesocycleToNext = async (studentId, sourceMeso) => {
-    if (!session?.user) return;
+    if (!coach) return false;
 
     // 1. Get Source Workouts
     const sourceWorkouts = workouts.filter(w =>
