@@ -13,14 +13,14 @@ export function generateProgression(workout,modality,weeks,input){
  const existing=workout.weekOverrides||{},result={...existing};
  const distance=numeric(workout.distance),duration=numeric(workout.duration);
  const sourceExercises=workout.exercises||[];
- let build=1,strengthBuild=1;
+ let build=1,strengthBuild=1,buildSteps=0;
  for(let n=2;n<=weeks;n++){
   const prev=existing[n]||{},manual=prev.manualFields||Object.keys(prev).filter(k=>!['generated','manualFields'].includes(k)&&!prev.generated);
   const taper=o.taper>0&&n===weeks;
   const deload=!taper&&o.deloadEvery>=2&&n%o.deloadEvery===0;
-  if(!deload&&!taper){build*=1+o.growth/100;strengthBuild*=1+o.strengthGrowth/100;}
+  if(!deload&&!taper&&(input.maxBuildSteps==null||buildSteps<input.maxBuildSteps)){build*=1+o.growth/100;strengthBuild*=1+o.strengthGrowth/100;buildSteps++;}
   const factor=build*(taper?1-o.taper/100:deload?1-o.deload/100:1);
-  const auto={generated:true,phase:taper?'Taper':deload?'Descarga':'Progressão'};
+  const auto={generated:true,phase:taper?'Taper':deload?'Descarga':o.growth===0&&o.strengthGrowth===0?'Manutenção':'Progressão'};
   if(modality==='weightlifting'){
    auto.exerciseOverrides=Object.fromEntries(sourceExercises.map(ex=>{
     const sets=numeric(ex.sets),load=numeric(ex.load);
