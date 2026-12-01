@@ -358,6 +358,7 @@ const TrainingLog = () => {
     const [confirmed, setConfirmed] = useState({});
     const [activeBlock, setActiveBlock] = useState(null);
     const [draftNotice, setDraftNotice] = useState('');
+    const [draftConflict,setDraftConflict]=useState(false);
     const [saving, setSaving] = useState(false);
     const savingRef = useRef(false);
     const initialized = useRef(null);
@@ -383,7 +384,7 @@ const TrainingLog = () => {
     const persistDraft = (nextConfirmed = confirmed, nextBlock = activeBlock) => {
         if (!draftKey || hydratedKey !== draftKey) return false;
         try {
-            localStorage.setItem(draftKey, JSON.stringify({ exercises, observations, sessionRpe, durationMinutes, workoutDate, category, confirmed: nextConfirmed, activeBlock: nextBlock }));
+            localStorage.setItem(draftKey, JSON.stringify({ exercises, observations, sessionRpe, durationMinutes, workoutDate, category, confirmed: nextConfirmed, activeBlock: nextBlock, prescriptionRevision: workoutSource?.meta?.prescriptionRevision || '' }));
             setDraftNotice('Rascunho salvo neste dispositivo.');
             return true;
         } catch {
@@ -411,10 +412,11 @@ const TrainingLog = () => {
             const workoutToEdit = getWorkoutById(id);
             console.log('CreateWorkout - Found:', workoutToEdit);
             if (workoutToEdit) {
-                const initKey = draftKey || 'edit:' + id;
+                const initKey = (draftKey || 'edit:' + id) + ':' + (workoutToEdit.meta?.prescriptionRevision || '');
                 if (initialized.current === initKey) return;
                 initialized.current = initKey;
                 setHydratedKey(null);
+                setDraftConflict(false);
                 setActivityImport(null);
                 setConfirmed({});
                 setActiveBlock(null);
@@ -447,6 +449,10 @@ const TrainingLog = () => {
                         const raw = localStorage.getItem(draftKey);
                         if (raw) {
                             const draft = JSON.parse(raw);
+                            if ((draft.prescriptionRevision || '') !== (workoutToEdit.meta?.prescriptionRevision || '')) {
+                                setDraftConflict(true);
+                                return; // Never silently overwrite the old local draft with a revised prescription.
+                            }
                             if (Array.isArray(draft.exercises)) setExercises(draft.exercises);
                             setObservations(draft.observations ?? workoutToEdit.observations ?? '');
                             setSessionRpe(draft.sessionRpe ?? workoutToEdit.session_rpe ?? '');
@@ -731,6 +737,7 @@ const TrainingLog = () => {
         return <div className="page-container"><p role="status">Treino indisponível ou ainda carregando. Volte à área do aluno e tente novamente.</p><button type="button" className="btn btn-primary" onClick={() => navigate('/area-do-aluno')}>Voltar à área do aluno</button></div>;
     }
     if (progressive) {
+        if (draftConflict) return <div className="page-container"><h2>Treino atualizado pelo treinador</h2><p>Existe um rascunho anterior neste dispositivo. Para evitar misturar prescrições, volte e converse com o treinador ou reinicie com a versão atual.</p><div style={{display:'flex',flexWrap:'wrap',gap:10,marginTop:16}}><button type="button" className="btn" onClick={()=>navigate('/area-do-aluno')}>Voltar sem perder rascunho</button><button type="button" className="btn btn-primary" onClick={()=>{if(!window.confirm('Descartar o rascunho anterior e iniciar com a prescrição atual?'))return;try{localStorage.removeItem(draftKey);setDraftConflict(false);setHydratedKey(draftKey);}catch{setDraftNotice('Não foi possível remover o rascunho.');}}}>Reiniciar treino</button></div>{draftNotice&&<p role="status">{draftNotice}</p>}</div>;
         if (hydratedKey !== draftKey) return <div className="page-container"><p role="status">Carregando treino...</p></div>;
         return <StudentWorkoutExecution
             category={category} workoutDate={workoutDate} groups={progressGroups} currentGroup={currentGroup}
