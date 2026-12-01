@@ -814,7 +814,7 @@ export const WorkoutProvider = ({ children }) => {
         const distance = override.distance || base.distance_km;
         const effort = override.rpe || base.session_rpe;
         const mainSet = override.mainSet || base.main_set_description || '';
-        const chosenTarget=Object.hasOwn(override,'intensityTarget')?override.intensityTarget:base.intensityTarget;
+        const chosenTarget=override.intensityTarget!==undefined?override.intensityTarget:base.intensityTarget;
         const intensityTarget=chosenTarget?.sport===modality?chosenTarget:null;
         // Determine targets: either explicit multiple days, explicit single day, or fallback
         let targetDays = [];
