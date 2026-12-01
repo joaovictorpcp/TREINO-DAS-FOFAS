@@ -1,3 +1,4 @@
+import {effectiveBlocks,scaleBlocks,compileBlocks} from './structuredWorkout.js';
 // Editable rule-based suggestions, not an adaptive or clinically validated prescription.
 const numeric=v=>v!=null&&String(v).trim()!==''&&Number.isFinite(Number(v))?Number(v):null;
 const round=(v,step)=>Math.max(step,Math.round(v/step)*step);
@@ -29,6 +30,12 @@ export function generateProgression(workout,modality,weeks,input){
     if(load!==null&&load>0)fields.load=String(Math.round(load*strengthBuild*100)/100);
     return [ex.id,fields];
    }));
+  }else if(effectiveBlocks(workout).length){
+   const blocks=effectiveBlocks(workout),scaled=factor===1?blocks:scaleBlocks(blocks,modality,factor);
+   auto.blocks=scaled||blocks;
+   if(!scaled&&factor!==1)auto.phase='Revisão manual';
+   if(scaled&&factor!==1){const totals=compileBlocks(scaled,modality);if(totals.hasTime)auto.distance=null;else auto.duration=null;}
+   if(numeric(workout.rpe)!==null)auto.rpe=String(workout.rpe);
   }else{
    // Keep target intensity stable. Only scale quantitative volume; never rewrite interval text.
    if(distance!==null&&distance>0)auto.distance=String(round(distance*factor,modality==='swimming'?25:.1).toFixed(modality==='swimming'?0:1));
