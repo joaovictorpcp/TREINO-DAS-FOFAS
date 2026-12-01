@@ -5,6 +5,7 @@ import { useWorkout } from '../context/WorkoutContext';
 import { useNavigate } from 'react-router-dom';
 import { LogOut, Trophy, Rocket, Bike, Footprints, Waves, Clock3, ChevronRight } from 'lucide-react';
 import styles from './Dashboard.module.css';
+import {draftKeyFor,ownedPlanned,readDraft,draftHasChanges} from '../services/workoutDrafts';
 
 const StudentArea = () => {
     const { user, session, signOut } = useAuth();
@@ -14,18 +15,16 @@ const StudentArea = () => {
     const workouts = useMemo(() => Array.isArray(context.workouts) ? context.workouts : [], [context.workouts]);
 
     const activeId = session?.user?.id;
-    // Resume only drafts belonging to this authenticated student.
-    const hasDraft = workout => {
-        if (!activeId || workout.studentId !== activeId || workout.status !== 'planned') return false;
-        try {
-            const raw = localStorage.getItem('jv:workout-draft:v2:' + activeId + ':' + workout.id);
-            const draft = raw ? JSON.parse(raw) : null;
-            return Boolean(draft && Array.isArray(draft.exercises) &&
-                (Object.keys(draft.confirmed || {}).length || draft.exercises.some((ex,i) =>
-                    ['sets','reps','load','rpe','rir'].some(k => String(ex[k] ?? '') !== String(workout.exercises?.[i]?.[k] ?? '')))));
-        } catch { return false; }
-    };
-    const resumable = workouts.filter(hasDraft).sort((a,b) => new Date(b.date) - new Date(a.date));
+    // Only show drafts for the authenticated owner and a known workout.
+    const resumable = workouts.flatMap(w=>{
+        if(!ownedPlanned(w,activeId))return [];
+        try{const draft=readDraft(localStorage,draftKeyFor(activeId,w.id));return draftHasChanges(draft,w)?[{...w,localPending:!!draft.pendingSync}]:[];}
+        catch{return [{...w,localPending:false}];}
+    }).sort((a,b)=>new Date(b.date)-new Date(a.date));
+    const completedPending=workouts.filter(w=>{
+        if(!activeId||(w.studentId??w.student_id)!==activeId||w.status!=='completed')return false;
+        try{return !!readDraft(localStorage,draftKeyFor(activeId,w.id))?.pendingSync;}catch{return false;}
+    });
     const studentData = useMemo(() => students.find(s => s.id === activeId), [students, activeId]);
 
     const currentStudent = useMemo(() => {
@@ -426,11 +425,12 @@ const StudentArea = () => {
                     {resumable.map(w => <button type="button" key={w.id} className={styles.resumeCard} onClick={() => navigate('/edit/' + w.id)}>
                         <span className={styles.resumeIcon}><Clock3 size={22}/></span>
                         <span className={styles.resumeText}><strong>{w.name || 'Treino ' + (w.category || '')}</strong>
-                        <small>{new Date(w.date).toLocaleDateString('pt-BR')} · Rascunho neste dispositivo</small></span>
+                        <small>{new Date(w.date).toLocaleDateString('pt-BR')} · {w.localPending?'Envio pendente':'Rascunho neste dispositivo'}</small></span>
                         <ChevronRight size={20}/>
                     </button>)}
                 </section>}
 
+                {completedPending.length>0&&<section className="glass-panel" style={{padding:12,marginBottom:16,display:'grid',gap:8}}><strong>Confira registros já concluídos</strong><small>Há rascunhos locais de sessões marcadas como concluídas no servidor. Confira o resultado antes de descartar os rascunhos; nenhum será reenviado automaticamente.</small>{completedPending.map(w=><div key={w.id} style={{display:'flex',flexWrap:'wrap',alignItems:'center',gap:8}}><span>{w.category||'Treino'} · {new Date(w.date).toLocaleDateString('pt-BR')}</span><button className="btn" type="button" onClick={()=>navigate('/edit/'+w.id)}>Consultar</button><button className="btn" type="button" onClick={()=>{if(window.confirm('Descartar o rascunho local desta sessão já concluída?')){try{localStorage.removeItem(draftKeyFor(activeId,w.id));window.location.reload();}catch{alert('Não foi possível descartar.');}}}}>Descartar rascunho</button></div>)}</section>}
                 {/* MISSED WORKOUT ALERT */}
                 {missedStats.count > 0 && (
                     <div className="glass-panel" style={{
