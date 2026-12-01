@@ -12,6 +12,7 @@ import { getEndurancePrescription, isPlannedEndurance, derivePace } from '../ser
 import { powerStress } from '../services/enduranceCalculators';
 import ActivityImport from '../components/Student/ActivityImport';
 import WorkoutExport from '../components/WorkoutExport';
+import {targetLabel} from '../services/prescriptionTargets';
 import {draftKeyFor,ownedPlanned,readDraft,writeDraft,matchesRevision} from '../services/workoutDrafts';
 
 import { useStudent } from '../context/StudentContext';
@@ -1052,6 +1053,7 @@ const TrainingLog = () => {
                             {prescription.effort != null && <span>PSE {prescription.effort}/10</span>}
                             {prescription.pace && <span>Pace {prescription.pace}</span>}
                             {prescription.heartRate > 0 && <span>FC {prescription.heartRate} bpm</span>}
+                            {targetLabel(prescription.intensityTarget)&&<strong>Alvo: {targetLabel(prescription.intensityTarget)}</strong>}
                         </div>
                         {prescription.subtitle && <p>{prescription.subtitle}</p>}
                         {prescription.drills && <div><strong>Aquecimento / educativos</strong><p style={{whiteSpace:'pre-wrap'}}>{prescription.drills}</p></div>}
