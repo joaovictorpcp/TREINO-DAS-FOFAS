@@ -4,7 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { Lock, Loader2 } from 'lucide-react';
 
 const AdminRoute = ({ children }) => {
-    const { session, loading, role } = useAuth();
+    const { session, loading, role, roleError } = useAuth();
     const location = useLocation();
 
     if (loading) {
@@ -31,6 +31,7 @@ const AdminRoute = ({ children }) => {
     }
 
     // Role Check
+    if(role!=='professor'&&role!=='aluno')return <div className="page-container"><p role="alert">{roleError||'Perfil de acesso não verificado.'}</p><button className="btn" onClick={()=>window.location.reload()}>Tentar novamente</button></div>;
     if (role === 'aluno') {
         return <Navigate to="/area-do-aluno" replace />;
     }
