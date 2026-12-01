@@ -50,7 +50,7 @@ export function latestWeight(metrics,now=new Date()){
  const today=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
  return (Array.isArray(metrics)?metrics:[]).filter(m=>m&&typeof m==='object'&&positive(m.weight)&&decimal(m.weight)<=500&&typeof m.date==='string'&&validDate(m.date.slice(0,10))&&m.date.slice(0,10)<=today).sort((a,b)=>b.date.localeCompare(a.date))[0]||null;
 }
-// Published medians, TrainerRoad filtered athlete sample (June 2026); not population norms.
+// Published medians, TrainerRoad filtered athlete sample (verified December 2026); not population norms.
 export const ftpReference=[{age:'18–29',min:18,max:29,male:3.4,female:2.9},{age:'30–39',min:30,max:39,male:3.2,female:2.8},{age:'40–49',min:40,max:49,male:3.1,female:2.7},{age:'50–59',min:50,max:59,male:2.9,female:2.5},{age:'60+',min:60,max:120,male:2.6,female:2.3}];
 export const relativePower=(watts,kg)=>positive(watts)&&positive(kg)&&decimal(kg)<=500&&decimal(watts)<=2500?decimal(watts)/decimal(kg):null;
 export const normalizeSex=v=>({male:'male',masculino:'male',m:'male',female:'female',feminino:'female',f:'female'})[String(v??'').trim().toLowerCase()]||null;
@@ -78,5 +78,6 @@ export function runningConversion({mode,pace,speed,distance,time}){
  const d=decimal(distance),seconds=parsePace(time);
  const v=mode==='pace'?paceToSpeed(pace):mode==='speed'?decimal(speed):mode==='time'&&d>0&&seconds>0?3600*d/seconds:null;
  if(v===null||v<=0||!Number.isFinite(v)||v>90)return {speed:null,pace:null,seconds:null};
- return {speed:v,pace:speedToPace(v),seconds:d>0?3600*d/v:null};
+ const total=d>0?3600*d/v:null;
+ return {speed:v,pace:speedToPace(v),seconds:Number.isFinite(total)?total:null};
 }
