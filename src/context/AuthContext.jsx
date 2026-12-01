@@ -88,11 +88,11 @@ export const AuthProvider = ({ children }) => {
                 data: {
                     full_name: name,
                     name: name,
-                    role: role,
+                    role: 'aluno',
                     gender: extraData.gender || null,
                     birth_date: extraData.birthDate || null,
-                    birthDate: extraData.birthDate || null,
-                    ...extraData
+                    // Never copy caller-controlled role or other arbitrary metadata.
+                    birthDate: extraData.birthDate || null
                 }
             }
         }),
