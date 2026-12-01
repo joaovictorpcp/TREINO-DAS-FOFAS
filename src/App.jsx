@@ -26,6 +26,7 @@ import ResetPasswordPage from './pages/ResetPasswordPage';
 import AthleteProfilePage from './pages/AthleteProfilePage';
 import SportAssessmentsPage from './pages/SportAssessmentsPage';
 import PeriodizationPage from './pages/PeriodizationPage';
+import ReportsPage from './pages/ReportsPage';
 
 function App() {
   return (
@@ -70,6 +71,7 @@ const MainContent = () => {
         <Route path="/perfil-esportivo" element={<ProtectedRoute><AthleteProfilePage /></ProtectedRoute>} />
         <Route path="/avaliacoes-esportivas" element={<ProtectedRoute><SportAssessmentsPage /></ProtectedRoute>} />
         <Route path="/periodizacao" element={<ProtectedRoute><PeriodizationPage /></ProtectedRoute>} />
+        <Route path="/relatorios" element={<ProtectedRoute><ReportsPage /></ProtectedRoute>} />
         <Route path="/weight" element={<ProtectedRoute><WeightTrackerPage /></ProtectedRoute>} />
         <Route path="/calculator" element={<ProtectedRoute><CalculatorPage /></ProtectedRoute>} />
 
