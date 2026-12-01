@@ -27,6 +27,7 @@ import AthleteProfilePage from './pages/AthleteProfilePage';
 import SportAssessmentsPage from './pages/SportAssessmentsPage';
 import PeriodizationPage from './pages/PeriodizationPage';
 import ReportsPage from './pages/ReportsPage';
+import RouteErrorBoundary from './components/RouteErrorBoundary';
 
 function App() {
   return (
@@ -48,7 +49,7 @@ function App() {
 const MainContent = () => {
   return (
     <Layout>
-      <Routes>
+      <RouteErrorBoundary><Routes>
         <Route path="/" element={<LoginPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/gateway" element={<ProtectedRoute><StudentGateway /></ProtectedRoute>} />
@@ -77,7 +78,7 @@ const MainContent = () => {
 
         {/* 404 Catch-All */}
         <Route path="*" element={<NotFoundPage />} />
-      </Routes>
+      </Routes></RouteErrorBoundary>
     </Layout>
   );
 };
