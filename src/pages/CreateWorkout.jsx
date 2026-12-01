@@ -13,6 +13,7 @@ import { powerStress } from '../services/enduranceCalculators';
 import ActivityImport from '../components/Student/ActivityImport';
 import WorkoutExport from '../components/WorkoutExport';
 import {targetLabel} from '../services/prescriptionTargets';
+import {StructuredPreview} from '../components/StructuredWorkoutEditor';
 import {draftKeyFor,ownedPlanned,readDraft,writeDraft,matchesRevision} from '../services/workoutDrafts';
 
 import { useStudent } from '../context/StudentContext';
@@ -1056,6 +1057,7 @@ const TrainingLog = () => {
                             {targetLabel(prescription.intensityTarget)&&<strong>Alvo: {targetLabel(prescription.intensityTarget)}</strong>}
                         </div>
                         {prescription.subtitle && <p>{prescription.subtitle}</p>}
+                        <StructuredPreview blocks={prescription.blocks} sport={activityType}/>
                         {prescription.drills && <div><strong>Aquecimento / educativos</strong><p style={{whiteSpace:'pre-wrap'}}>{prescription.drills}</p></div>}
                         {prescription.mainSet && <div><strong>Parte principal e orientações</strong><p style={{whiteSpace:'pre-wrap'}}>{prescription.mainSet}</p></div>}
                         {prescription.legacy && <small style={{color:'var(--text-secondary)'}}>Prescrição recuperada do planejamento antigo. Apenas os campos existentes são exibidos.</small>}
