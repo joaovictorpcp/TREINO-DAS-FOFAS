@@ -31,16 +31,23 @@ const STUDENT_LINKS = [
     { to: '/calculator', label: 'Calculadoras', icon: Calculator }
 ];
 
+const GROUPS=[
+    {label:'Treinamento',paths:['/dashboard','/area-do-aluno','/workouts','/aluno-planejamento','/mesocycle-builder','/periodizacao']},
+    {label:'Acompanhamento',paths:['/performance','/relatorios','/weight','/perfil-esportivo','/avaliacoes-esportivas']},
+    {label:'Ferramentas e gestão',paths:['/calculator','/students']}
+];
 const Layout = ({ children }) => {
-    const { selectedStudentId, setSelectedStudentId } = useStudent();
+    const { selectedStudentId, setSelectedStudentId, students } = useStudent();
     const { session, role, signOut } = useAuth();
     const location = useLocation();
     const navigate = useNavigate();
     const [menuOpen, setMenuOpen] = useState(false);
     const coach = role === 'professor';
     const links = coach ? COACH_LINKS : STUDENT_LINKS;
-    const visible = Boolean(session && (coach?selectedStudentId:role==='aluno'));
-    const home = visible ? (coach ? '/dashboard' : '/area-do-aluno') : (session ? '/gateway' : '/');
+    const visible = Boolean(session && (coach?(selectedStudentId||location.pathname==='/calculator'):role==='aluno'));
+    const selected=(Array.isArray(students)?students:[]).find(s=>s?.id===selectedStudentId);
+    const contextLabel=coach?(selected?.name||'Nenhum atleta selecionado'):'Área do aluno';
+    const home = visible ? (coach ? (selectedStudentId?'/dashboard':'/gateway') : '/area-do-aluno') : (session ? '/gateway' : '/');
     const isWorkoutRoute = location.pathname.startsWith('/edit/') || location.pathname === '/workouts';
     const extraActive = links.slice(4).some(item => location.pathname === item.to);
     useEffect(() => { setMenuOpen(false); }, [location.pathname, visible]);
@@ -74,7 +81,7 @@ const Layout = ({ children }) => {
             className={({isActive}) => clsx(mobile ? styles.mobileNavItem : styles.navLink,
                 (isActive || (isWorkoutRoute && item.to === (coach ? '/workouts' : '/aluno-planejamento'))) && styles.active)}
             title={item.label} aria-label={item.label} onClick={() => setMenuOpen(false)}>
-            <Icon size={mobile ? 20 : 21} aria-hidden="true"/>
+            <Icon size={mobile ? 19 : 18} aria-hidden="true"/>
             <span>{mobile ? (item.short || item.label) : item.label}</span>
         </NavLink>;
     };
@@ -87,7 +94,8 @@ const Layout = ({ children }) => {
                 </NavLink>
                 {visible && <nav className={styles.nav} aria-label="Menu principal">
                     <span className={styles.navCaption}>{coach ? 'ÁREA DO TREINADOR' : 'ÁREA DO ALUNO'}</span>
-                    {links.map(item => link(item))}
+                    {coach&&<button type="button" className={styles.athleteContext} onClick={changeStudent} title={String(contextLabel)}><Users size={16}/><span><small>Atleta selecionado</small><strong>{String(contextLabel)}</strong></span></button>}
+                    {GROUPS.map(group=>{const items=links.filter(item=>group.paths.includes(item.to));return items.length>0&&<div className={styles.navGroup} key={group.label}><span className={styles.groupLabel}>{group.label}</span>{items.map(item=>link(item))}</div>;})}
                     <div className={styles.navFooter}>
                         {coach && <button type="button" className={styles.navLink} onClick={changeStudent}><Users size={20}/><span>Trocar aluno</span></button>}
                         <button type="button" className={styles.navLink} onClick={logout}><LogOut size={20}/><span>Sair</span></button>
@@ -101,7 +109,8 @@ const Layout = ({ children }) => {
             {menuOpen && <div className={styles.menuBackdrop} onClick={() => setMenuOpen(false)}>
                 <section className={styles.morePanel} aria-label="Mais opções" onClick={e => e.stopPropagation()}>
                     <div className={styles.moreHead}><strong>Mais opções</strong><button type="button" onClick={() => setMenuOpen(false)} aria-label="Fechar menu"><X size={22}/></button></div>
-                    {links.slice(4).map(item => link(item))}
+                    {coach&&<button type="button" className={styles.athleteContext} onClick={changeStudent}><Users size={16}/><span><small>Atleta selecionado</small><strong>{String(contextLabel)}</strong></span></button>}
+                    {GROUPS.map(group=>{const items=links.slice(4).filter(item=>group.paths.includes(item.to));return items.length>0&&<div className={styles.navGroup} key={group.label}><span className={styles.groupLabel}>{group.label}</span>{items.map(item=>link(item))}</div>;})}
                     {coach && <button type="button" className={styles.navLink} onClick={changeStudent}><Users size={20}/><span>Trocar aluno</span></button>}
                     <button type="button" className={styles.navLink} onClick={logout}><LogOut size={20}/><span>Sair</span></button>
                 </section>
