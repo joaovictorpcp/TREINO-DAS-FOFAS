@@ -360,7 +360,7 @@ export const WorkoutProvider = ({ children }) => {
     }
   };
 
-  const updateWorkout = async (id, updatedData) => {
+  const updateWorkout = async (id, updatedData, expectedPlanned = null) => {
     try {
       // Map studentId to student_id if present
       const dbData = { ...updatedData };
@@ -414,12 +414,16 @@ export const WorkoutProvider = ({ children }) => {
       // Remove the 'id' field from the payload for the UPDATE (it's in the .eq() filter).
       const { id: _removeId, ...updatePayload } = dbData;
 
-      const { data, error } = await supabase
-        .from('workouts')
-        .update(updatePayload)
-        .eq('id', id)
-        .select()
-        .single();
+      let query = supabase.from('workouts').update(updatePayload).eq('id', id);
+      if (expectedPlanned) {
+        const uid=session?.user?.id;
+        if (!uid || expectedPlanned.studentId!==uid || updatePayload.student_id!==uid) throw new Error('Sessão de outro aluno.');
+        query=query.eq('student_id',uid).eq('status','planned').eq('date',expectedPlanned.date);
+        const revision=expectedPlanned.revision||'';
+        query=revision?query.eq('meta->>prescriptionRevision',revision):query.is('meta->>prescriptionRevision',null);
+      }
+      const { data, error } = await query.select().maybeSingle();
+      if(!error&&!data)throw new Error('O treino mudou, já foi concluído ou não está acessível. Confira o calendário antes de reenviar.');
 
       if (error) {
         console.error('[updateWorkout] Update failed:', error);
