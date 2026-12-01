@@ -16,20 +16,20 @@ export const AuthProvider = ({ children }) => {
 
     const [roleError,setRoleError]=useState('');
     useEffect(()=>{
-        let active=true,sequence=0,timer=null,currentId=null,resolved=false;
+        let active=true,sequence=0,timer=null,currentId=null,resolved=false,inFlight=false;
         const apply=next=>{
             const uid=next?.user?.id||null;
             setSession(next||null);
             if(uid===currentId&&resolved)return;
-            if(uid===currentId&&timer!==null)return;
-            currentId=uid;resolved=false;
+            if(uid===currentId&&(timer!==null||inFlight))return;
+            currentId=uid;resolved=false;inFlight=false;
             const token=++sequence;
             clearTimeout(timer);timer=null;
             setRole(null);setRoleError('');setLoading(Boolean(uid));
             if(!uid){resolved=true;return;}
             // Never call a Supabase query while the auth callback holds its internal lock.
             timer=setTimeout(async()=>{
-                timer=null;
+                timer=null;inFlight=true;
                 try{
                     const controller=new AbortController();
                     const timeout=setTimeout(()=>controller.abort(),10000);
@@ -39,7 +39,7 @@ export const AuthProvider = ({ children }) => {
                     if(result.error||!['aluno','professor'].includes(result.data?.role))throw Error('Perfil de acesso indisponível');
                     if(active&&token===sequence){setRole(result.data.role);resolved=true;}
                 }catch{if(active&&token===sequence){setRoleError('Não foi possível verificar seu perfil de acesso. Recarregue ou entre novamente.');setRole(null);}}
-                finally{if(active&&token===sequence)setLoading(false);}
+                finally{if(active&&token===sequence){inFlight=false;setLoading(false);}}
             },0);
         };
         let observed=false;
