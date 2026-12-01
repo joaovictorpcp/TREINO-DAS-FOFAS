@@ -2,7 +2,7 @@ import React,{useState} from 'react';
 import {useAuth} from '../context/AuthContext';
 import {useStudent} from '../context/StudentContext';
 import {Footprints,HeartPulse,Bike,Waves} from 'lucide-react';
-import {paceToSpeed,speedToPace,timeForDistance,formatPace,hrrBands,cyclingPowerBands,cssFromTests,ageAt,latestWeight,ftpReference,compareFtp,powerStress,banisterTrimp} from '../services/enduranceCalculators';
+import {paceToSpeed,speedToPace,formatPace,hrrBands,cyclingPowerBands,cssFromTests,ageAt,latestWeight,ftpReference,compareFtp,powerStress,banisterTrimp} from '../services/enduranceCalculators';
 import './AthleteProfilePage.css';
 
 const fmt=(n,d=1)=>n==null?'—':Number(n).toLocaleString('pt-BR',{maximumFractionDigits:d});
@@ -12,6 +12,13 @@ function Output({label,value}){return <div style={{background:'var(--bg-primary)
 function Bands({rows,unit}){return rows.length?<div style={{display:'grid',gap:7}}>{rows.map((r,i)=><div key={r.label} style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10,borderBottom:'1px solid var(--border-subtle)',padding:'8px 0'}}><span><small style={{color:'var(--accent-primary)'}}>0{i+1}</small> · {r.label}{r.percent&&<small> ({r.percent})</small>}</span><strong>{r.low}–{r.high} {unit}</strong></div>)}</div>:<p>Informe parâmetros válidos para calcular.</p>;}
 export default function CalculatorPage(){
  const [pace,setPace]=useState(''),[speed,setSpeed]=useState(''),[km,setKm]=useState('21.0975');
+ const [runInput,setRunInput]=useState('pace');
+ const cleanPace=pace.trim().replace(/[.,]/,':').replace(/^(\d+):(\d)$/,'$1:0$2');
+ const speedNumber=Number(speed.replace(',','.'));
+ const calculatedSpeed=runInput==='pace'?paceToSpeed(cleanPace):speedNumber>0&&Number.isFinite(speedNumber)?speedNumber:null;
+ const calculatedPace=calculatedSpeed===null?'—':runInput==='pace'?cleanPace:speedToPace(calculatedSpeed);
+ const distanceNumber=Number(km.replace(',','.'));
+ const runTime=calculatedSpeed!==null&&distanceNumber>0&&Number.isFinite(distanceNumber)?3600*distanceNumber/calculatedSpeed:null;
  const [sport,setSport]=useState('running'),[rest,setRest]=useState(''),[runMax,setRunMax]=useState(''),[bikeMax,setBikeMax]=useState('');
  const [ftp,setFtp]=useState(''),[t400,setT400]=useState(''),[t200,setT200]=useState('');
  const {role,session}=useAuth(),{students,selectedStudentId}=useStudent();
@@ -31,9 +38,11 @@ export default function CalculatorPage(){
  <header><small className="jv-profile-kicker">JV PERFORMANCE / FERRAMENTAS</small><h1>Calculadoras esportivas</h1><p>Conversões e referências individuais. Os resultados não são salvos e não alteram a prescrição.</p></header>
  <section className="glass-panel jv-profile-section">
  <h2><Footprints size={19}/> Corrida e esteira</h2>
- <div className="jv-profile-grid"><Field label="Pace (min/km)" value={pace} onChange={setPace} placeholder="6:15"/><Field label="Velocidade (km/h)" type="number" value={speed} onChange={setSpeed} placeholder="9.6"/><Field label="Distância (km)" type="number" value={km} onChange={setKm}/></div>
+ <div className="jv-profile-choices"><button type="button" className="btn" aria-pressed={runInput==='pace'} onClick={()=>setRunInput('pace')}>Tenho o pace</button><button type="button" className="btn" aria-pressed={runInput==='speed'} onClick={()=>setRunInput('speed')}>Tenho a velocidade</button></div>
+ <div className="jv-profile-grid">{runInput==='pace'?<Field label="Pace (min/km)" value={pace} onChange={setPace} placeholder="6:15"/>:<Field label="Velocidade (km/h)" value={speed} onChange={setSpeed} placeholder="9,6"/>}<Field label="Distância (km)" value={km} onChange={setKm} placeholder="5,5"/></div>
+ <small>{runInput==='pace'?'Digite minutos e segundos: 6:15, 6,15 ou 6.15. Não é minuto decimal.':'Digite a velocidade em km/h, com vírgula ou ponto.'}</small>
  <div className="jv-profile-choices">{[['5 km','5'],['10 km','10'],['Meia','21.0975'],['Maratona','42.195']].map(([label,v])=><button key={v} className="btn" type="button" aria-pressed={km===v} onClick={()=>setKm(v)}>{label}</button>)}</div>
- <div className="jv-profile-grid"><Output label="Velocidade pelo pace" value={paceToSpeed(pace)===null?'—':fmt(paceToSpeed(pace),2)+' km/h'}/><Output label="Pace pela velocidade" value={speedToPace(speed)}/><Output label="Tempo teórico na distância" value={elapsed(timeForDistance(pace,km))}/></div>
+ <div className="jv-profile-grid"><Output label="Velocidade" value={calculatedSpeed===null?'—':fmt(calculatedSpeed,2)+' km/h'}/><Output label="Pace" value={calculatedPace==='—'?'—':calculatedPace+' min/km'}/><Output label="Tempo teórico na distância" value={elapsed(runTime)}/></div>
  <small>Tempo teórico a ritmo constante, não previsão de desempenho. Não corrige inclinação, calor ou fadiga.</small></section>
  <section className="glass-panel jv-profile-section">
  <h2><HeartPulse size={19}/> Frequência cardíaca — reserva (Karvonen)</h2>
