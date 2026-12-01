@@ -4,6 +4,7 @@ import { useStudent } from '../context/StudentContext';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Trash2, Save, ArrowRight, ArrowLeft, Dumbbell, Footprints, Bike, Waves, Clock, Activity, MapPin, AlignLeft, Link } from 'lucide-react';
 import styles from './MesocycleBuilder.module.css';
+import {generateProgression,progressionOptions,exerciseForWeek} from '../services/weeklyProgression';
 
 // ── Cores por letra de bloco (A, B, C, D...) ──
 const BLOCK_COLORS = {
@@ -31,6 +32,8 @@ const MesocycleBuilder = () => {
     const navigate = useNavigate();
 
     const [saving, setSaving] = useState(false);
+    const [progression,setProgression]=useState({growth:'5',deloadEvery:'4',deload:'25',taper:'0',strengthGrowth:'0'});
+    const [progressionNotice,setProgressionNotice]=useState('');
     const savingRef = useRef(false);
     const [step, setStep] = useState(1); // 1: Config, 2: Base Week
 
@@ -191,8 +194,17 @@ const MesocycleBuilder = () => {
 
     // ── Gerar mesociclo (validação e envio) ──
     const modalityOf = w => config.activityType === 'mixed' ? (w.activityType || 'weightlifting') : config.activityType;
-    const updateWeek = (number, field, value) => setBaseWorkouts(prev => prev.map(w => w.id === activeTab
-        ? { ...w, weekOverrides: { ...w.weekOverrides, [number]: { ...w.weekOverrides?.[number], [field]: value } } } : w));
+    const updateWeek = (number, field, value) => setBaseWorkouts(prev => prev.map(w => {
+        if(w.id!==activeTab)return w;
+        const old=w.weekOverrides?.[number]||{};
+        const manual=old.manualFields||Object.keys(old).filter(k=>!['generated','manualFields'].includes(k)&&!old.generated);
+        return {...w,weekOverrides:{...w.weekOverrides,[number]:{...old,[field]:value,manualFields:[...new Set([...manual,field])]}}};
+    }));
+    const autoProgress = all => {
+        if(!progressionOptions(progression)){setProgressionNotice('Confira os limites de progressão.');return;}
+        setBaseWorkouts(prev=>prev.map(w=>all||w.id===activeTab?{...w,weekOverrides:generateProgression(w,modalityOf(w),config.weeks,progression)||w.weekOverrides}:w));
+        setProgressionNotice('Sugestões preenchidas. Campos ajustados manualmente foram preservados. Revise todos os volumes e as orientações antes de finalizar.');
+    };
     const handleGenerate = async () => {
         if (savingRef.current) return;
         if (!config.name.trim() || !config.startDate || !Number.isInteger(config.weeks) || config.weeks < 1 || config.weeks > 24) {
@@ -881,12 +893,27 @@ const MesocycleBuilder = () => {
 
                         <details className="glass-panel" style={{padding:16,marginBottom:16}}>
                             <summary style={{cursor:'pointer',fontWeight:700}}>Progressão por semana · {currentWorkout.name}</summary>
-                            <p style={{color:'var(--text-secondary)',fontSize:'.85rem'}}>Campos vazios mantêm a prescrição base. Marque uma semana sem esta sessão quando necessário.</p>
+                            <p style={{color:'var(--text-secondary)',fontSize:'.85rem'}}>Preencha a semana base e gere sugestões para as seguintes. Campos vazios mantêm a base. Alterações manuais são preservadas ao gerar novamente.</p>
+                            <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(145px,1fr))',gap:10,margin:'14px 0'}}>
+                                {[
+                                    ['growth','Progressão de volume (%)',0,15],
+                                    ['deloadEvery','Descarga a cada N semanas (0 = não)',0,8],
+                                    ['deload','Redução na descarga (%)',10,60],
+                                    ['taper','Redução na última semana (%)',0,60],
+                                    ['strengthGrowth','Progressão de carga de força (%)',0,5]
+                                ].map(([k,label,min,max])=><label key={k} style={{display:'grid',gap:5,fontSize:'.82rem'}}>{label}<input className="input" type="number" min={min} max={max} step={k==='deloadEvery'?1:0.5} value={progression[k]} onChange={e=>setProgression(p=>({...p,[k]:e.target.value}))}/></label>)}
+                            </div>
+                            <div style={{display:'flex',flexWrap:'wrap',gap:8}}>
+                                <button type="button" className="btn btn-primary" onClick={()=>autoProgress(false)}>Gerar semanas deste treino</button>
+                                <button type="button" className="btn" onClick={()=>autoProgress(true)}>Gerar todos os treinos</button>
+                            </div>
+                            <small style={{display:'block',margin:'10px 0',color:'var(--text-secondary)'}}>Sugestão matemática, não regra fisiológica: mantém a intensidade alvo e não reescreve intervalos. Na força, a carga não aumenta por padrão; descarga reduz séries. Confira carga recente, recuperação e coerência entre volume e parte principal. Nenhuma sessão é publicada ao gerar.</small>
+                            {progressionNotice&&<p role="status">{progressionNotice}</p>}
                             {Array.from({length:Math.min(24,Math.max(0,config.weeks || 0))},(_,i)=>i+1).map(n=>{
                                 const o = currentWorkout.weekOverrides?.[n] || {};
                                 return <div key={n} style={{borderTop:'1px solid var(--border-subtle)',padding:'12px 0',display:'grid',gap:8}}>
                                     <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8}}>
-                                        <strong>Semana {n}</strong>
+                                        <strong>Semana {n} {o.phase?' · '+o.phase:''}{o.manualFields?.length?' · editada':''}</strong>
                                         <label><input type="checkbox" checked={!!o.skip} onChange={e=>updateWeek(n,'skip',e.target.checked)}/> Sem sessão</label>
                                     </div>
                                     {!o.skip && <>
@@ -894,6 +921,14 @@ const MesocycleBuilder = () => {
                                             <label>Duração (min)<input type="number" className="input" min="1" value={o.duration ?? ''} onChange={e=>updateWeek(n,'duration',e.target.value)} placeholder={currentWorkout.duration}/></label>
                                             <label>Distância ({currentType==='swimming'?'m':'km'})<input type="number" step="any" className="input" min="0.01" value={o.distance ?? ''} onChange={e=>updateWeek(n,'distance',e.target.value)} placeholder={currentWorkout.distance}/></label>
                                             <label>PSE alvo<input type="number" className="input" min="0" max="10" step="0.5" value={o.rpe ?? ''} onChange={e=>updateWeek(n,'rpe',e.target.value)} placeholder={currentWorkout.rpe}/></label>
+                                        </div>}
+                                        {currentType==='weightlifting'&&<div style={{display:'grid',gap:8}}>
+                                            {currentWorkout.exercises.map(ex=>{const effective=exerciseForWeek(ex,o);return <div key={ex.id} style={{display:'grid',gap:5}}>
+                                                <strong style={{fontSize:'.82rem'}}>{ex.name||'Exercício'}</strong>
+                                                <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(85px,1fr))',gap:6}}>
+                                                    {['sets','reps','load','targetRpe'].map(k=><label key={k} style={{fontSize:'.75rem'}}>{{sets:'Séries',reps:'Reps',load:'Carga (kg)',targetRpe:'PSE alvo'}[k]}<input className="input" value={effective[k]??''} onChange={e=>updateWeek(n,'exerciseOverrides',{...o.exerciseOverrides,[ex.id]:{...o.exerciseOverrides?.[ex.id],[k]:e.target.value}})}/></label>)}
+                                                </div>
+                                            </div>})}
                                         </div>}
                                         <label>Orientação específica<textarea className="input" rows={2} value={o.mainSet ?? ''} onChange={e=>updateWeek(n,'mainSet',e.target.value)} placeholder="Ex.: descarga, intervalos, ajuste de carga"/></label>
                                     </>}
