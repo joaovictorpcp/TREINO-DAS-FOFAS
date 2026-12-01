@@ -479,16 +479,18 @@ export const WorkoutProvider = ({ children }) => {
   const deleteWorkout = async (id) => {
     if(!coach||!canEdit(workouts.find(w=>w.id===id)))return false;
     try {
-      const { error } = await supabase
+      const { data,error } = await supabase
         .from('workouts')
         .delete()
         .eq('id', id).eq('user_id',uid).select('id').maybeSingle();
 
       if (error) throw error;
+      if(!data)return false;
       await fetchWorkouts();
       return true;
     } catch (error) {
       console.error('Error deleting workout:', error);
+      return false;
     }
   };
 
@@ -504,14 +506,15 @@ export const WorkoutProvider = ({ children }) => {
       const { error } = await supabase
         .from('workouts')
         .delete()
-        .in('id', ids).eq('user_id',uid);
+        .in('id', ids).eq('user_id',uid).select('id');
 
       if (error) throw error;
       await fetchWorkouts();
+      if((data||[]).length!==new Set(ids).size){alert('Nem todos os registros foram excluídos. Confira a lista atualizada.');return false;}
       return true;
     } catch (error) {
       console.error('Error bulk deleting:', error);
-      alert('Erro ao excluir treinos em massa.');
+      alert('Erro ao excluir treinos em massa.');return false;
     }
   };
 
