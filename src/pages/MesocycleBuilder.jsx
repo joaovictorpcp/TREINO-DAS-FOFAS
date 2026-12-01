@@ -5,6 +5,8 @@ import { useNavigate } from 'react-router-dom';
 import { Plus, Trash2, Save, ArrowRight, ArrowLeft, Dumbbell, Footprints, Bike, Waves, Clock, Activity, MapPin, AlignLeft, Link } from 'lucide-react';
 import styles from './MesocycleBuilder.module.css';
 import {generateProgression,progressionOptions,exerciseForWeek} from '../services/weeklyProgression';
+import PrescriptionAssistant,{usePrescriptionReferences} from '../components/PrescriptionAssistant';
+import {targetLabel} from '../services/prescriptionTargets';
 
 // ── Cores por letra de bloco (A, B, C, D...) ──
 const BLOCK_COLORS = {
@@ -26,9 +28,9 @@ const getBlockColor = (blockLabel) => {
     return BLOCK_COLORS[letter] || BLOCK_COLORS.A;
 };
 
-const MesocycleBuilder = () => {
-    const { createMesocycle } = useWorkout();
-    const { selectedStudentId } = useStudent();
+const Builder = ({selectedStudentId}) => {
+    const { createMesocycle, workouts } = useWorkout();
+    const references=usePrescriptionReferences(selectedStudentId);
     const navigate = useNavigate();
 
     const [saving, setSaving] = useState(false);
@@ -891,6 +893,10 @@ const MesocycleBuilder = () => {
 
                         </div>
 
+                        <PrescriptionAssistant key={activeTab+':'+currentType} sport={currentType} workout={currentWorkout} athleteId={selectedStudentId} workouts={workouts} refs={references}
+                            onApply={t=>handleBaseWorkoutChange(activeTab,'intensityTarget',t)}
+                            onClear={()=>handleBaseWorkoutChange(activeTab,'intensityTarget',null)}
+                            onLoad={(exerciseId,t)=>setBaseWorkouts(prev=>prev.map(w=>w.id===activeTab?{...w,exercises:w.exercises.map(ex=>ex.id===exerciseId?{...ex,load:String(t.low),loadReference:t}:ex)}:w))}/>
                         <details className="glass-panel" style={{padding:16,marginBottom:16}}>
                             <summary style={{cursor:'pointer',fontWeight:700}}>Progressão por semana · {currentWorkout.name}</summary>
                             <p style={{color:'var(--text-secondary)',fontSize:'.85rem'}}>Preencha a semana base e gere sugestões para as seguintes. Campos vazios mantêm a base. Alterações manuais são preservadas ao gerar novamente.</p>
@@ -930,6 +936,7 @@ const MesocycleBuilder = () => {
                                                 </div>
                                             </div>})}
                                         </div>}
+                                        {currentType!=='weightlifting'&&currentWorkout.intensityTarget?.sport===currentType&&<label style={{display:'flex',gap:8,alignItems:'center'}}><input type="checkbox" checked={o.intensityTarget!==null} onChange={e=>updateWeek(n,'intensityTarget',e.target.checked?currentWorkout.intensityTarget:null)}/> Manter alvo {targetLabel(o.intensityTarget===null?currentWorkout.intensityTarget:(o.intensityTarget||currentWorkout.intensityTarget))} nesta semana</label>}
                                         <label>Orientação específica<textarea className="input" rows={2} value={o.mainSet ?? ''} onChange={e=>updateWeek(n,'mainSet',e.target.value)} placeholder="Ex.: descarga, intervalos, ajuste de carga"/></label>
                                     </>}
                                 </div>;
@@ -973,4 +980,4 @@ const MesocycleBuilder = () => {
     );
 };
 
-export default MesocycleBuilder;
+export default function MesocycleBuilder(){const {selectedStudentId}=useStudent();return <Builder key={selectedStudentId||'none'} selectedStudentId={selectedStudentId}/>;}
