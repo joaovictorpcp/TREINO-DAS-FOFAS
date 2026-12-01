@@ -30,3 +30,12 @@
 .jv-execution button:disabled { opacity:.45; cursor:not-allowed; }
 .jv-execution button:focus-visible { outline:2px solid #d4ff00; outline-offset:3px; }
 @media(max-width:380px){.jv-execution-block,.jv-execution-editor{padding:12px}.jv-execution-fields{gap:8px}.jv-execution-status{font-size:.7rem}}
+
+/* Readable, compact execution screen */
+.jv-execution{gap:12px}
+.jv-execution h1{font-size:clamp(1.35rem,2.4vw,1.8rem)}
+.jv-execution h2{font-size:1.05rem}
+.jv-execution h3{font-size:1rem}
+.jv-execution-editor,.jv-execution-progress{border-radius:10px}
+.jv-execution-fields{gap:10px}
+@media(max-width:768px){.jv-execution .input{font-size:16px;min-height:44px}}
