@@ -62,6 +62,7 @@ export function runRegression(){
  check('session load',sessionLoad({...w,status:'completed',duration_minutes:60,session_rpe:4})===240);
  const range=reportRange('2026-11-01','2026-11-30',today);
  check('report empty',buildReport([],'a',[],range,today).current.load===null);
+ check('report legacy null metrics',buildReport([],'a',[null,{}, {studentId:'b',date:'2026-11-25',weight:99},{date:'2026-11-25',weight:76}],range,today).bodyMetrics.weight.value===76);
  check('report date validation',reportRange('2026-11-31',today,today)===null);
  const demo=halfMarathonTemplate();
  check('demo count',demo.length===145);
