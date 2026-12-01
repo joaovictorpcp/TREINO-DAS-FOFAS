@@ -47,3 +47,30 @@
     .logoText small { font-size:.51rem; }
 }
 @media(max-width:350px) { .logoImage{width:35px;height:35px} .logoText strong{font-size:.79rem} .logoText small{font-size:.52rem} .header{padding-inline:10px} }
+
+.navGroup{display:grid;gap:2px;min-width:0}
+.groupLabel{font-size:.68rem;font-weight:650;color:var(--text-muted);margin:10px 10px 3px;line-height:1.4}
+.athleteContext{display:flex;align-items:center;gap:9px;padding:10px;text-align:left;min-width:0;width:100%;color:var(--text-primary);background:var(--bg-secondary);border:1px solid var(--border-subtle);border-radius:8px;cursor:pointer;min-height:44px;font:inherit}
+.athleteContext svg{flex-shrink:0;color:var(--accent-primary)}
+.athleteContext span{display:grid;gap:3px;min-width:0}
+.athleteContext small{font-size:.68rem;color:var(--text-muted)}
+.athleteContext strong{font-size:.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:650}
+@media(min-width:769px){
+ .header:not(.publicHeader){width:212px;flex-basis:212px;padding:16px 12px}
+ .nav{margin-top:20px;gap:5px}
+ .navLink{min-height:36px;padding:7px 9px;gap:9px;font-size:.81rem;border-radius:7px}
+ .navFooter{padding-top:9px}
+ .logoImage{width:36px;height:36px}
+ .logoText strong{font-size:.83rem}
+ .logoText small{font-size:.54rem}
+ .main :global(.page-container){padding:24px clamp(16px,2.5vw,34px) 32px}
+}
+@media(max-width:768px){
+ .header{min-height:58px;padding:7px 12px}
+ .logoImage{width:36px;height:36px}
+ .main :global(.page-container){padding:16px 12px 24px}
+ .morePanel{gap:4px;border-radius:12px}
+ .morePanel .navLink{min-height:44px}
+ .mobileNavItem{min-height:50px;gap:4px}
+}
+@media(min-width:769px) and (max-width:980px){.header:not(.publicHeader){width:184px;flex-basis:184px;padding-inline:8px}.navLink{font-size:.77rem;gap:7px}}
