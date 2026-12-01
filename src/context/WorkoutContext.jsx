@@ -443,6 +443,27 @@ export const WorkoutProvider = ({ children }) => {
     }
   };
 
+  // Coach-only planned prescription update. Never routes through the completion handler.
+  const updatePlannedWorkout = async (workout, patch) => {
+    if (!session?.user?.id || workout?.user_id !== session.user.id || workout?.status !== 'planned') {
+      return {ok:false,message:'Apenas o autor pode ajustar uma sessão ainda planejada.'};
+    }
+    const allowed = ['date','duration_minutes','distance_km','session_rpe','main_set_description','drills_description','exercises','meta'];
+    const payload = Object.fromEntries(allowed.filter(k=>Object.hasOwn(patch,k)).map(k=>[k,patch[k]]));
+    try {
+      const {data,error} = await supabase.from('workouts').update(payload)
+        .eq('id',workout.id).eq('user_id',session.user.id)
+        .eq('student_id',workout.studentId??workout.student_id)
+        .eq('status','planned').eq('date',workout.date).select().maybeSingle();
+      if(error)throw error;
+      if(!data)return {ok:false,message:'A sessão mudou ou foi concluída. Atualize o calendário antes de tentar novamente.'};
+      setWorkouts(prev=>prev.map(w=>w.id===data.id?{...data,studentId:data.student_id}:w));
+      return {ok:true};
+    } catch {
+      return {ok:false,message:'Não foi possível salvar o ajuste. Confira as permissões e tente novamente.'};
+    }
+  };
+
   const deleteWorkout = async (id) => {
     try {
       const { error } = await supabase
@@ -1110,6 +1131,7 @@ export const WorkoutProvider = ({ children }) => {
       bulkAddWorkouts,
       deleteWorkout,
       updateWorkout,
+      updatePlannedWorkout,
       getWorkoutById,
       clearWorkouts,
       calculateVolumeLoad, // Exposed now
