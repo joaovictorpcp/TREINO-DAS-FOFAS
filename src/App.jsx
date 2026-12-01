@@ -4,15 +4,15 @@ import { WorkoutProvider } from './context/WorkoutContext';
 import { StudentProvider } from './context/StudentContext';
 import { ExerciseProvider } from './context/ExerciseContext';
 import Layout from './components/Layout/Layout';
-import Dashboard from './pages/Dashboard';
-import CreateWorkout from './pages/CreateWorkout';
-import WorkoutsPage from './pages/WorkoutsPage';
-import StudentsPage from './pages/StudentsPage';
-import StudentGateway from './pages/StudentGateway';
-import MesocycleBuilder from './pages/MesocycleBuilder';
-import PerformancePage from './pages/PerformancePage';
-import WeightTrackerPage from './pages/WeightTrackerPage';
-import CalculatorPage from './pages/CalculatorPage';
+
+
+
+
+
+
+
+
+
 import './styles/index.css';
 import { AuthProvider,useAuth } from './context/AuthContext';
 import LoginPage from './pages/LoginPage';
@@ -20,14 +20,30 @@ import RegisterPage from './pages/RegisterPage';
 import ProtectedRoute from './components/Auth/ProtectedRoute';
 import AdminRoute from './components/Auth/AdminRoute';
 import NotFoundPage from './pages/NotFoundPage';
-import StudentArea from './pages/StudentArea';
-import StudentPlanningPage from './pages/StudentPlanningPage';
+
+
 import ResetPasswordPage from './pages/ResetPasswordPage';
-import AthleteProfilePage from './pages/AthleteProfilePage';
-import SportAssessmentsPage from './pages/SportAssessmentsPage';
-import PeriodizationPage from './pages/PeriodizationPage';
-import ReportsPage from './pages/ReportsPage';
+
+
+
+
 import RouteErrorBoundary from './components/RouteErrorBoundary';
+
+const Dashboard=React.lazy(()=>import('./pages/Dashboard'));
+const CreateWorkout=React.lazy(()=>import('./pages/CreateWorkout'));
+const WorkoutsPage=React.lazy(()=>import('./pages/WorkoutsPage'));
+const StudentsPage=React.lazy(()=>import('./pages/StudentsPage'));
+const StudentGateway=React.lazy(()=>import('./pages/StudentGateway'));
+const MesocycleBuilder=React.lazy(()=>import('./pages/MesocycleBuilder'));
+const PerformancePage=React.lazy(()=>import('./pages/PerformancePage'));
+const WeightTrackerPage=React.lazy(()=>import('./pages/WeightTrackerPage'));
+const CalculatorPage=React.lazy(()=>import('./pages/CalculatorPage'));
+const StudentArea=React.lazy(()=>import('./pages/StudentArea'));
+const StudentPlanningPage=React.lazy(()=>import('./pages/StudentPlanningPage'));
+const AthleteProfilePage=React.lazy(()=>import('./pages/AthleteProfilePage'));
+const SportAssessmentsPage=React.lazy(()=>import('./pages/SportAssessmentsPage'));
+const PeriodizationPage=React.lazy(()=>import('./pages/PeriodizationPage'));
+const ReportsPage=React.lazy(()=>import('./pages/ReportsPage'));
 
 function App() {
   return (
@@ -44,7 +60,7 @@ function AccountData(){const {session,role}=useAuth();const key=(session?.user?.
 const MainContent = () => {
   return (
     <Layout>
-      <RouteErrorBoundary><Routes>
+      <RouteErrorBoundary><React.Suspense fallback={<div className="page-container"><p role="status" aria-live="polite">Carregando página...</p></div>}><Routes>
         <Route path="/" element={<LoginPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/gateway" element={<ProtectedRoute><StudentGateway /></ProtectedRoute>} />
@@ -73,7 +89,7 @@ const MainContent = () => {
 
         {/* 404 Catch-All */}
         <Route path="*" element={<NotFoundPage />} />
-      </Routes></RouteErrorBoundary>
+      </Routes></React.Suspense></RouteErrorBoundary>
     </Layout>
   );
 };
