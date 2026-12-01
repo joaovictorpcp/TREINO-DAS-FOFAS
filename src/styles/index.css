@@ -369,3 +369,41 @@ h1,h2,h3,h4,h5,h6 { letter-spacing: -.025em; }
   .animate-fade-in { animation:none; }
   .btn,.glass-panel,.input { transition:none; }
 }
+
+
+/* JV V2 compact visual pass. Preserve accessible mobile form sizes. */
+:root{
+ --radius-md:9px; --radius-lg:12px;
+ --shadow-card:none; --shadow-float:0 8px 24px rgba(0,0,0,.18);
+ --space-lg:1.125rem; --space-xl:1.5rem;
+ --text-muted:#a3a6ac;
+ color-scheme:dark;
+}
+body{font-size:14px;line-height:1.5}
+h1{font-size:clamp(1.35rem,2.6vw,1.85rem)}
+h2{font-size:clamp(1.05rem,1.8vw,1.3rem)}
+h3{font-size:1rem}
+.page-title{font-size:clamp(1.35rem,2.6vw,1.85rem)}
+.page-container{gap:18px;min-height:0;min-width:0}
+.page-header{margin-bottom:10px}
+.section-subtitle{font-size:.85rem}
+.btn{gap:7px;min-height:38px;padding:8px 13px;font-size:.85rem;letter-spacing:0;border-radius:8px;line-height:1.35}
+.btn:not(.btn-primary):not([class*="danger"]):not([class*="success"]){background:var(--bg-input);color:var(--text-primary);border:1px solid var(--border-subtle)}
+.btn[aria-pressed="true"]{border-color:var(--accent-primary);color:var(--accent-primary)}
+.btn-primary{background:var(--accent-primary);color:var(--text-on-accent);border:1px solid var(--accent-primary)}
+.input{padding:9px 11px;border-radius:8px;font-size:.9rem;min-width:0;line-height:1.4}
+.input::placeholder{color:var(--text-muted);opacity:1}
+select.input{appearance:auto;padding-right:8px}
+input[type="checkbox"],input[type="radio"]{appearance:auto;-webkit-appearance:auto;-moz-appearance:auto;accent-color:var(--accent-primary);width:18px;height:18px;min-height:18px;flex:0 0 auto;vertical-align:middle}
+:where(label):has(>input[type="checkbox"]),:where(label):has(>input[type="radio"]){cursor:pointer}
+.glass-panel{border-radius:12px;box-shadow:none}
+.jv-profile [hidden],[hidden]{display:none!important}
+@media(max-width:768px){
+ body{font-size:14px}
+ .page-container{gap:14px}
+ .btn{min-height:44px;padding:9px 12px}
+ .input{min-height:44px}
+ input[type="checkbox"],input[type="radio"]{min-height:18px!important}
+ a:not([class]){min-height:0}
+ .responsive-panel{padding:12px}
+}
