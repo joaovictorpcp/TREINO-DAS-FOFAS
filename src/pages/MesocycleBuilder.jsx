@@ -154,7 +154,7 @@ const Builder = ({selectedStudentId}) => {
     const handleBaseWorkoutChange = (workoutId, field, value) => {
         setBaseWorkouts(prev => prev.map(w => {
             if (w.id === workoutId) {
-                return { ...w, [field]: value };
+                return { ...w, [field]: value, ...(field==='activityType'&&value!==w.activityType?{intensityTarget:null}: {}) };
             }
             return w;
         }));
@@ -294,7 +294,7 @@ const Builder = ({selectedStudentId}) => {
                     ...w,
                     exercises: w.exercises.map(ex => {
                         if (ex.id === exerciseId) {
-                            return { ...ex, [field]: value };
+                            return { ...ex, [field]: value, ...(['name','load'].includes(field)?{loadReference:undefined}:{}) };
                         }
                         return ex;
                     })
@@ -936,7 +936,7 @@ const Builder = ({selectedStudentId}) => {
                                                 </div>
                                             </div>})}
                                         </div>}
-                                        {currentType!=='weightlifting'&&currentWorkout.intensityTarget?.sport===currentType&&<label style={{display:'flex',gap:8,alignItems:'center'}}><input type="checkbox" checked={o.intensityTarget!==null} onChange={e=>updateWeek(n,'intensityTarget',e.target.checked?currentWorkout.intensityTarget:null)}/> Manter alvo {targetLabel(o.intensityTarget===null?currentWorkout.intensityTarget:(o.intensityTarget||currentWorkout.intensityTarget))} nesta semana</label>}
+                                        {currentType!=='weightlifting'&&currentWorkout.intensityTarget?.sport===currentType&&<label style={{display:'flex',gap:8,alignItems:'center'}}><input type="checkbox" checked={o.intensityTarget!==null} onChange={e=>updateWeek(n,'intensityTarget',e.target.checked?undefined:null)}/> Manter alvo {targetLabel(o.intensityTarget===null?currentWorkout.intensityTarget:(o.intensityTarget||currentWorkout.intensityTarget))} nesta semana</label>}
                                         <label>Orientação específica<textarea className="input" rows={2} value={o.mainSet ?? ''} onChange={e=>updateWeek(n,'mainSet',e.target.value)} placeholder="Ex.: descarga, intervalos, ajuste de carga"/></label>
                                     </>}
                                 </div>;
