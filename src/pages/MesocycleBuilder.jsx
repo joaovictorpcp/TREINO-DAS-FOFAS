@@ -213,7 +213,10 @@ const Builder = ({selectedStudentId}) => {
             const sport=modalityOf(w);
             const decision=hybridDecision(hybridHistory(workouts,selectedStudentId,sport),baseVolume(prev,sport,modalityOf),sport,review,progression.growth);
             const options=progressionMode==='hybrid'?{...progression,growth:String(decision.growth),strengthGrowth:'0',maxBuildSteps:decision.maxBuildSteps}:progression;
-            return {...w,weekOverrides:generateProgression(w,sport,config.weeks,options)||w.weekOverrides};
+            const first=w.weekOverrides?.[1]||{};
+            const effective=progressionMode==='hybrid'?{...w,duration:first.duration||w.duration,distance:first.distance||w.distance,rpe:first.rpe||w.rpe,exercises:(w.exercises||[]).map(ex=>exerciseForWeek(ex,first))}:w;
+            if(progressionMode==='hybrid'&&first.skip)return w;
+            return {...w,weekOverrides:generateProgression(effective,sport,config.weeks,options)||w.weekOverrides};
         }));
         setProgressionNotice(progressionMode==='hybrid'?'Sugestões híbridas preenchidas conforme histórico e revisão. Alterações manuais preservadas. Reavalie semanalmente; não há adaptação automática após publicação.':'Sugestões preenchidas. Campos ajustados manualmente foram preservados. Revise todos os volumes e as orientações antes de finalizar.');
     };
@@ -924,7 +927,7 @@ const Builder = ({selectedStudentId}) => {
                               <label>Revisão do treinador<select className="input" value={review} onChange={e=>setReview(e.target.value)}><option value="unknown">Ainda não revisei recuperação e contexto</option><option value="favorable">Revisei e considero apropriado progredir</option><option value="concern">Intercorrência / preciso revisar ou reduzir</option></select></label>
                               <strong>{hybrid.action} · {hybrid.growth}% por semana de construção</strong>
                               {hybrid.reasons.map(reason=><small key={reason}>{reason}</small>)}
-                              <small>Regra inicial de apoio, não modelo validado. Limite de 5% e até três aumentos são escolhas configuráveis apenas no modo automático além desses limites; no híbrido são travas de prudência. A intensidade não aumenta automaticamente. Se houver sinais de alerta, não publique sem revisar.</small>
+                              <small>Regra inicial de apoio, não modelo validado. No modo híbrido, a progressão fica limitada a 5% e a três aumentos; são escolhas iniciais de prudência, não limites clínicos. Sessões omitidas na semana 1 precisam de ajuste manual. A intensidade não aumenta automaticamente. Se houver sinais de alerta, não publique sem revisar.</small>
                             </div>}
                             {progressionMode!=='manual'&&<><div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(145px,1fr))',gap:10,margin:'14px 0'}}>
                                 {[
