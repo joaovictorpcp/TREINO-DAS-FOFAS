@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import { supabase } from '../services/supabase';
 import { useAuth } from './AuthContext';
 import { exerciseForWeek } from '../services/weeklyProgression';
+import {resolveVolume} from '../services/structuredWorkout';
 
 /* eslint-disable react-refresh/only-export-components */
 
@@ -810,8 +811,10 @@ export const WorkoutProvider = ({ children }) => {
         if (override.skip) return;
         const modality = base.activityType || programData.activityType || 'weightlifting';
         if (!['weightlifting','running','cycling','swimming'].includes(modality)) throw new Error('Modalidade inválida.');
-        const duration = override.duration || base.duration_minutes;
-        const distance = override.distance || base.distance_km;
+        const resolved=resolveVolume(base,override,modality);
+        if(modality!=='weightlifting'&&!resolved.valid)throw Error(resolved.error);
+        const duration=resolved.duration;
+        const distance=resolved.distance;
         const effort = override.rpe || base.session_rpe;
         const mainSet = override.mainSet || base.main_set_description || '';
         const chosenTarget=override.intensityTarget!==undefined?override.intensityTarget:base.intensityTarget;
@@ -888,7 +891,8 @@ export const WorkoutProvider = ({ children }) => {
                 drills: base.drills_description || '',
                 mainSet,
                 subtitle: base.subtitle || '',
-                ...(intensityTarget?{intensityTarget}:{})
+                ...(intensityTarget?{intensityTarget}:{}),
+                ...(resolved.structured&&modality!=='weightlifting'?{blocks:resolved.blocks,structuredVersion:1}:{})
               },
               category: base.name, // Moved to meta
               scheduledDay: dateObj.getDay() // Moved to meta
