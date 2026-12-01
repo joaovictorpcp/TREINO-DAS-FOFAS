@@ -14,7 +14,7 @@ import PerformancePage from './pages/PerformancePage';
 import WeightTrackerPage from './pages/WeightTrackerPage';
 import CalculatorPage from './pages/CalculatorPage';
 import './styles/index.css';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider,useAuth } from './context/AuthContext';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import ProtectedRoute from './components/Auth/ProtectedRoute';
@@ -32,18 +32,13 @@ import RouteErrorBoundary from './components/RouteErrorBoundary';
 function App() {
   return (
     <AuthProvider>
-      <StudentProvider>
-        <ExerciseProvider>
-          <WorkoutProvider>
-            <Router>
-              <MainContent />
-            </Router>
-          </WorkoutProvider>
-        </ExerciseProvider>
-      </StudentProvider>
+      <AccountData/>
     </AuthProvider>
   );
 }
+
+// Remount data providers when account or verified access role changes.
+function AccountData(){const {session,role}=useAuth();const key=(session?.user?.id||'guest')+':'+(role||'unverified');return <StudentProvider key={key}><ExerciseProvider><WorkoutProvider><Router><MainContent/></Router></WorkoutProvider></ExerciseProvider></StudentProvider>;}
 
 // Separate component to access useStudent context
 const MainContent = () => {
