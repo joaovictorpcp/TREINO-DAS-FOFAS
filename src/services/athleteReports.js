@@ -28,7 +28,7 @@ function summarize(rows,start,end,today){
 }
 function strengthBest(rows){
  const map=new Map();
- for(const w of rows.filter(w=>modality(w)==='weightlifting'))for(const e of w.exercises||[]){
+ for(const w of rows.filter(w=>modality(w)==='weightlifting'))for(const e of (Array.isArray(w.exercises)?w.exercises:[]).filter(Boolean)){
  const name=String(e.name||'').trim(),weight=pos(e.load);
  if(!name||weight===null)continue;const key=name.toLocaleLowerCase('pt-BR');
  if(!map.has(key)||weight>map.get(key).weight)map.set(key,{key,name,weight,date:workoutDay(w)});
@@ -42,7 +42,7 @@ export function buildReport(workouts,athleteId,metrics,range,today=dayKey(new Da
  const before=strengthBest(previous.doneRows);
  const strength=[...strengthBest(current.doneRows).values()].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')).map(x=>({...x,previous:before.get(x.key)?.weight??null}));
  // Body records supplied from this athlete's own profile, never cross-athlete merge.
- const body=(Array.isArray(metrics)?metrics:[]).filter(m=>(!m.studentId||m.studentId===athleteId)&&dated(m.date)&&dated(m.date)<=range.end).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+ const body=(Array.isArray(metrics)?metrics:[]).filter(m=>m&&(!m.studentId||m.studentId===athleteId)&&dated(m.date)&&dated(m.date)<=range.end).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
  const measure=(key,validate)=>{
  const valid=body.filter(m=>validate(num(m[key]))),a=valid.filter(m=>dated(m.date)>=range.start),b=valid.filter(m=>dated(m.date)<range.start);
  const last=a.at(-1),prior=b.at(-1);return {value:last?num(last[key]):null,date:last?dated(last.date):null,previous:prior?num(prior[key]):null,previousDate:prior?dated(prior.date):null};
