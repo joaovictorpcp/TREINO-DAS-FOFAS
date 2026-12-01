@@ -38,7 +38,7 @@ const Layout = ({ children }) => {
     const [menuOpen, setMenuOpen] = useState(false);
     const coach = role === 'professor';
     const links = coach ? COACH_LINKS : STUDENT_LINKS;
-    const visible = Boolean(session && selectedStudentId);
+    const visible = Boolean(session && (coach?selectedStudentId:role==='aluno'));
     const home = visible ? (coach ? '/dashboard' : '/area-do-aluno') : (session ? '/gateway' : '/');
     const isWorkoutRoute = location.pathname.startsWith('/edit/') || location.pathname === '/workouts';
     const extraActive = links.slice(4).some(item => location.pathname === item.to);
@@ -58,7 +58,8 @@ const Layout = ({ children }) => {
     const logout = async () => {
         setMenuOpen(false);
         try {
-            await signOut();
+            const {error}=await signOut();
+            if(error)throw error;
             setSelectedStudentId(null);
             navigate('/');
         } catch (error) {
