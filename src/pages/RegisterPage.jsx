@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate, Link } from 'react-router-dom';
-import { UserPlus, Mail, Lock, User, AlertCircle, ArrowRight, GraduationCap, Dumbbell, Calendar, Heart } from 'lucide-react';
+import { UserPlus, Mail, Lock, User, AlertCircle, ArrowRight, Calendar, Heart } from 'lucide-react';
 
 const RegisterPage = () => {
     const { signUp } = useAuth();
@@ -10,7 +10,7 @@ const RegisterPage = () => {
     const [name, setName] = useState('');
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
-    const [role, setRole] = useState('aluno');
+    const role = 'aluno';
     const [gender, setGender] = useState('female');
     const [birthDate, setBirthDate] = useState('');
     const [loading, setLoading] = useState(false);
@@ -96,51 +96,7 @@ const RegisterPage = () => {
                     </div>
                 )}
 
-                {/* Role Selector */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginBottom: '1.5rem' }}>
-                    <button
-                        type="button"
-                        onClick={() => setRole('aluno')}
-                        style={{
-                            padding: '0.85rem 0.5rem',
-                            borderRadius: '10px',
-                            border: role === 'aluno' ? '2px solid #4ade80' : '1px solid var(--border-subtle)',
-                            background: role === 'aluno' ? 'rgba(74, 222, 128, 0.1)' : 'var(--bg-secondary)',
-                            color: role === 'aluno' ? '#4ade80' : 'var(--text-secondary)',
-                            cursor: 'pointer',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            alignItems: 'center',
-                            gap: '6px',
-                            fontWeight: role === 'aluno' ? 700 : 400,
-                            transition: 'all 0.2s ease'
-                        }}
-                    >
-                        <Dumbbell size={22} />
-                        <span style={{ fontSize: '0.85rem' }}>Sou Aluno</span>
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setRole('professor')}
-                        style={{
-                            padding: '0.85rem 0.5rem',
-                            borderRadius: '10px',
-                            border: role === 'professor' ? '2px solid #60a5fa' : '1px solid var(--border-subtle)',
-                            background: role === 'professor' ? 'rgba(96, 165, 250, 0.1)' : 'var(--bg-secondary)',
-                            color: role === 'professor' ? '#60a5fa' : 'var(--text-secondary)',
-                            cursor: 'pointer',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            alignItems: 'center',
-                            gap: '6px',
-                            fontWeight: role === 'professor' ? 700 : 400,
-                            transition: 'all 0.2s ease'
-                        }}
-                    >
-                        <GraduationCap size={22} />
-                        <span style={{ fontSize: '0.85rem' }}>Sou Professor</span>
-                    </button>
-                </div>
+                <p style={{fontSize:'.85rem',color:'var(--text-secondary)',marginBottom:16}}>Cadastro de aluno. Acesso de treinador é concedido administrativamente após verificação.</p>
 
                 <form onSubmit={handleRegister} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
 
