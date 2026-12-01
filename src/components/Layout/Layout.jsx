@@ -27,7 +27,8 @@ const STUDENT_LINKS = [
     { to: '/perfil-esportivo', label: 'Perfil e recuperação', icon: Heart },
     { to: '/avaliacoes-esportivas', label: 'Avaliações esportivas', icon: ClipboardList },
     { to: '/periodizacao', label: 'Calendário semanal', icon: CalendarDays },
-    { to: '/relatorios', label: 'Meus relatórios', icon: FileText }
+    { to: '/relatorios', label: 'Meus relatórios', icon: FileText },
+    { to: '/calculator', label: 'Calculadoras', icon: Calculator }
 ];
 
 const Layout = ({ children }) => {
