@@ -11,6 +11,7 @@ import StudentWorkoutExecution from '../components/Student/StudentWorkoutExecuti
 import { getEndurancePrescription, isPlannedEndurance, derivePace } from '../services/endurancePrescription';
 import { powerStress } from '../services/enduranceCalculators';
 import ActivityImport from '../components/Student/ActivityImport';
+import WorkoutExport from '../components/WorkoutExport';
 
 import { useStudent } from '../context/StudentContext';
 
@@ -1040,6 +1041,7 @@ const TrainingLog = () => {
                         {prescription.legacy && <small style={{color:'var(--text-secondary)'}}>Prescrição recuperada do planejamento antigo. Apenas os campos existentes são exibidos.</small>}
                         {plannedCardio && <small style={{color:'var(--text-secondary)'}}>Preencha abaixo apenas os dados realmente executados.</small>}
                     </section>}
+                    {plannedCardio&&workoutSource&&<WorkoutExport key={'export:'+workoutSource.id+':'+(workoutSource.meta?.prescriptionRevision||'')} workout={workoutSource}/>}
                     <ActivityImport key={String(id||'new')+':'+activityType} sport={activityType} workoutDate={workoutDate} disabled={saving} onApply={(fields,summary)=>{
                         if(fields.duration!==null)setDurationMinutes(String(fields.duration));
                         if(fields.distance!==null)setDistance(String(fields.distance));
