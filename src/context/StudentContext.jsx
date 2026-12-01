@@ -17,8 +17,10 @@ export const StudentProvider = ({ children }) => {
     const [students, setStudents] = useState([]);
     const [loading, setLoading] = useState(true);
 
+    const selectionKey=session?.user?.id?'jv:selected-athlete:'+session.user.id:null;
     const [selectedStudentId, setSelectedStudentId] = useState(() => {
-        return localStorage.getItem('selectedStudentId') || null;
+        if(role==='aluno')return session?.user?.id||null;
+        try{return selectionKey?localStorage.getItem(selectionKey):null;}catch{return null;}
     });
 
     useEffect(() => {
@@ -86,12 +88,9 @@ export const StudentProvider = ({ children }) => {
     };
 
     useEffect(() => {
-        if (selectedStudentId) {
-            localStorage.setItem('selectedStudentId', selectedStudentId);
-        } else {
-            localStorage.removeItem('selectedStudentId');
-        }
-    }, [selectedStudentId]);
+        if(!selectionKey||role!=='professor')return;
+        try{if(selectedStudentId)localStorage.setItem(selectionKey,selectedStudentId);else localStorage.removeItem(selectionKey);}catch{/* storage blocked */}
+    }, [selectedStudentId,selectionKey,role]);
 
     const deleteStudent = async (id) => {
         alert('A exclusão de usuários deve ser feita pelo painel administrativo do Supabase.');
@@ -136,6 +135,7 @@ export const StudentProvider = ({ children }) => {
             const savedStudent = {
                 ...data,
                 ...(data.profile_data || {}),
+                id:data.id,role:data.role,
                 birthDate: data.birth_date || data.profile_data?.birthDate || data.profile_data?.birth_date || '',
                 gender: data.gender || data.profile_data?.gender || '',
                 height: data.height || data.profile_data?.height || ''
@@ -152,7 +152,7 @@ export const StudentProvider = ({ children }) => {
     const getBodyMetrics = (studentId) => {
         const student = students.find(s => s.id === studentId);
         if (!student || !student.profile_data?.metrics) return [];
-        return student.profile_data.metrics.sort((a, b) => new Date(a.date) - new Date(b.date));
+        return (Array.isArray(student.profile_data.metrics)?student.profile_data.metrics:[]).filter(m=>m&&typeof m==='object').slice().sort((a,b)=>new Date(a.date)-new Date(b.date));
     };
 
     const addBodyMetric = async (studentId, weight, date, skinfolds = null, bodyFat = null, circumferences = null) => {
@@ -176,7 +176,7 @@ export const StudentProvider = ({ children }) => {
     };
 
     const deleteBodyMetric = async (id) => {
-        let targetStudent = students.find(s => s.profile_data?.metrics?.some(m => m.id === id));
+        let targetStudent = students.find(s => Array.isArray(s.profile_data?.metrics)&&s.profile_data.metrics.some(m => m?.id === id));
         if (targetStudent) {
             const currentMetrics = targetStudent.profile_data.metrics || [];
             const updatedMetrics = currentMetrics.filter(m => m.id !== id);
@@ -186,7 +186,7 @@ export const StudentProvider = ({ children }) => {
     };
 
     const updateBodyMetric = async (id, weight, date, skinfolds = null, bodyFat = null, circumferences = null) => {
-        let targetStudent = students.find(s => s.profile_data?.metrics?.some(m => m.id === id) || s.id === selectedStudentId);
+        let targetStudent = students.find(s => Array.isArray(s.profile_data?.metrics)&&s.profile_data.metrics.some(m => m?.id === id) || s.id === selectedStudentId);
         if (targetStudent) {
             const currentMetrics = targetStudent.profile_data?.metrics || [];
             const updatedMetrics = currentMetrics.map(m => {
@@ -208,7 +208,7 @@ export const StudentProvider = ({ children }) => {
     };
 
     const bodyMetrics = React.useMemo(() => {
-        return students.flatMap(s => s.profile_data?.metrics || []);
+        return students.flatMap(s => Array.isArray(s.profile_data?.metrics)?s.profile_data.metrics.filter(m=>m&&typeof m==='object'):[]);
     }, [students]);
 
     return (
