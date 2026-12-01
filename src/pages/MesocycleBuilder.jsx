@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useWorkout } from '../context/WorkoutContext';
 import { useStudent } from '../context/StudentContext';
 import { useNavigate } from 'react-router-dom';
@@ -41,6 +41,7 @@ const Builder = ({selectedStudentId}) => {
     const [progressionNotice,setProgressionNotice]=useState('');
     const [progressionMode,setProgressionMode]=useState('hybrid');
     const [review,setReview]=useState('unknown');
+    useEffect(()=>setReview('unknown'),[references.status,references.recovery]);
     const savingRef = useRef(false);
     const [step, setStep] = useState(1); // 1: Config, 2: Base Week
 
@@ -929,6 +930,11 @@ const Builder = ({selectedStudentId}) => {
                               <small>PSE/duração: {hybridData.loadKnown}/{hybridData.sessions} sessões · Adesão identificável: {hybridData.adherence===null?'—':Math.round(hybridData.adherence*100)+'%'} · PSE ≥2 acima do alvo: {hybridData.above}/{hybridData.compared} comparáveis.</small>
                               {currentType==='cycling'&&<small>NP e FTP registrados: {hybridData.powerKnown}/{hybridData.sessions} pedais. Potência não determina progressão sem contexto.</small>}
                               <small>Outras modalidades nos últimos 7 dias: {hybridData.otherSessions} sessões, {hybridData.otherLoad===null?'—':Math.round(hybridData.otherLoad)+' UA'} de Session-RPE ({hybridData.otherKnown}/{hybridData.otherSessions} com dados).</small>
+                              <div style={{borderTop:'1px solid var(--border-subtle)',paddingTop:9,display:'grid',gap:5}}>
+                                <strong>Recuperação · últimos 7 dias</strong>
+                                {references.status==='ready'&&references.recovery?<><small>{references.recovery.days}/7 dias registrados. Médias apenas dos campos preenchidos.</small><div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(100px,1fr))',gap:8}}>{[['Sono','sleep','h'],['Fadiga','fatigue','/10'],['Desconforto','discomfort','/10'],['FC repouso','resting','bpm']].map(([label,k,unit])=>{const d=references.recovery[k];return <div key={k}><small>{label}</small><div><strong>{d.mean===null?'—':d.mean.toLocaleString('pt-BR',{maximumFractionDigits:1})+' '+unit}</strong></div><small>{d.count}/7 registros{d.latest===null?'':' · último '+d.latest+' '+unit}</small></div>})}</div></>:<small>{references.status==='manual'?'Armazenamento de recuperação ainda não ativado.':references.status==='loading'?'Consultando dados autorizados...':'Dados indisponíveis ou acesso não autorizado.'} Revise com o atleta antes de progredir.</small>}
+                                <small>Sem nota automática de prontidão. O treinador interpreta sintomas, mudanças e contexto antes de autorizar a progressão.</small>
+                              </div>
                               <label>Revisão do treinador<select className="input" value={review} onChange={e=>setReview(e.target.value)}><option value="unknown">Ainda não revisei recuperação e contexto</option><option value="favorable">Revisei e considero apropriado progredir</option><option value="concern">Intercorrência / preciso revisar ou reduzir</option></select></label>
                               <strong>{hybrid.action} · {hybrid.growth}% por semana de construção</strong>
                               {hybrid.reasons.map(reason=><small key={reason}>{reason}</small>)}
