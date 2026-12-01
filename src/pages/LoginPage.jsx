@@ -5,7 +5,7 @@ import { LogIn, AlertCircle, Dumbbell, GraduationCap, KeyRound, ArrowLeft, Mail,
 import { supabase } from '../services/supabase';
 
 const LoginPage = () => {
-    const { signIn, session, role } = useAuth();
+    const { signIn, session, role, roleError } = useAuth();
     const navigate = useNavigate();
     const location = useLocation();
 
@@ -27,10 +27,11 @@ const LoginPage = () => {
     // Redireciona quando sessão + role estiverem prontos
     useEffect(() => {
         if (session && role) {
-            navigate(from, { replace: true });
+            navigate(role==='aluno'&&from==='/gateway'?'/area-do-aluno':from, { replace: true });
         }
     }, [session, role, navigate, from]);
 
+    useEffect(()=>{if(roleError){setError(roleError);setLoading(false);}},[roleError]);
     const handleLogin = async (e) => {
         e.preventDefault();
         setLoading(true);
