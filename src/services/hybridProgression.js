@@ -1,3 +1,4 @@
+import {resolveVolume} from './structuredWorkout.js';
 import {completed,workoutDay,modality,sessionLoad} from './trainingLoad.js';
 import {dayKey,shiftDay} from './periodization.js';
 const n=v=>v!=null&&String(v).trim()!==''&&Number.isFinite(Number(v))?Number(v):null;
@@ -28,7 +29,7 @@ export function baseVolume(program,sport,modalityOf){
  const rows=program.filter(w=>modalityOf(w)===sport&&!w.weekOverrides?.[1]?.skip);
  if(!rows.length)return null;
  let total=0;
- for(const w of rows){const o=w.weekOverrides?.[1]||{},days=w.scheduledDays?.length||0,v=sport==='weightlifting'?1:positive(sport==='cycling'?(o.duration||w.duration):(o.distance||w.distance));if(!days||v===null)return null;total+=v*days;}
+ for(const w of rows){const o=w.weekOverrides?.[1]||{},days=w.scheduledDays?.length||0,resolved=resolveVolume(w,o,sport),v=sport==='weightlifting'?1:resolved.valid?positive(sport==='cycling'?resolved.duration:resolved.distance):null;if(!days||v===null)return null;total+=v*days;}
  return total;
 }
 // Heuristic workflow policy, not a validated physiological predictor or clearance.
