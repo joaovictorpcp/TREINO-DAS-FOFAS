@@ -415,9 +415,9 @@ const TrainingLog = () => {
     // Load Data if Editing
     useEffect(() => {
         if (id) {
-            console.log('CreateWorkout - Loading ID:', id);
+            
             const workoutToEdit = getWorkoutById(id);
-            console.log('CreateWorkout - Found:', workoutToEdit);
+            
             if (workoutToEdit) {
                 const initKey = (draftKey || 'edit:' + id) + ':' + (workoutToEdit.meta?.prescriptionRevision || '');
                 if (initialized.current === initKey) return;
@@ -431,7 +431,7 @@ const TrainingLog = () => {
                 setIsEditing(true);
                 setMesocycle(workoutToEdit.meta?.mesocycle || 1);
                 setWeek(workoutToEdit.meta?.week || 1);
-                setExercises(workoutToEdit.exercises || []);
+                setExercises(Array.isArray(workoutToEdit.exercises)?workoutToEdit.exercises.filter(ex=>ex&&typeof ex==='object').map(ex=>({...ex,name:String(ex.name||'')})):[]);
                 if (workoutToEdit.date) {
                     const d = new Date(workoutToEdit.date);
                     const localDateStr = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -460,7 +460,7 @@ const TrainingLog = () => {
                                 setDraftConflict(true);
                                 return; // Never silently overwrite the old local draft with a revised prescription.
                             }
-                            if (Array.isArray(draft.exercises)) setExercises(draft.exercises);
+                            if (Array.isArray(draft.exercises)) setExercises(draft.exercises.filter(ex=>ex&&typeof ex==='object').map(ex=>({...ex,name:String(ex.name||'')})));
                             setObservations(draft.observations ?? workoutToEdit.observations ?? '');
                             setSessionRpe(draft.sessionRpe ?? (separateActual?'':workoutToEdit.session_rpe??''));
                             setDurationMinutes(draft.durationMinutes ?? (separateActual?'':workoutToEdit.duration_minutes??''));
@@ -569,7 +569,8 @@ const TrainingLog = () => {
 
     const handleSubmit = async () => {
         if (savingRef.current || draftConflict || (localDraft&&hydratedKey!==draftKey)) return;
-        if(role==='aluno'&&id&&(!workoutSource||(workoutSource.studentId??workoutSource.student_id)!==session?.user?.id))return;
+        if(id&&(!workoutSource||!isEditing||initialized.current!==((draftKey||'edit:'+id)+':'+(workoutSource.meta?.prescriptionRevision||''))))return;
+        if(id&&!(role==='aluno'?(workoutSource.studentId??workoutSource.student_id)===session?.user?.id:role==='professor'&&workoutSource.user_id===session?.user?.id))return;
         if (progressive && !allConfirmed) {
             alert('Confirme todos os blocos antes de finalizar o treino.');
             return;
@@ -614,8 +615,7 @@ const TrainingLog = () => {
                 const existingWorkout = isEditing ? getWorkoutById(id) : null;
                 const resolvedStudentId = progressive
                     ? (existingWorkout?.studentId || existingWorkout?.student_id || session?.user?.id)
-                    : (selectedStudentId || existingWorkout?.studentId || existingWorkout?.student_id ||
-                       (role === 'aluno' ? session?.user?.id : null));
+                    : (existingWorkout?.studentId || existingWorkout?.student_id || (role==='aluno'?session?.user?.id:selectedStudentId));
 
                 const workoutData = {
                     id: isEditing ? id : undefined,
@@ -674,7 +674,7 @@ const TrainingLog = () => {
                     exercises: []
                 };
 
-                console.log("Saving Cardio Workout:", workoutData);
+                
                 await saveAndRedirect(workoutData);
             }
         } catch (error) {
@@ -748,10 +748,10 @@ const TrainingLog = () => {
     })();
 
     // --- Progress counter for mobile ---
-    const filledCount = exercises.filter(ex => ex.name.trim() !== '').length;
+    const filledCount = exercises.filter(ex => String(ex?.name||'').trim() !== '').length;
 
-    if (draftKey && id && (!workoutSource||(workoutSource.studentId??workoutSource.student_id)!==session?.user?.id)) {
-        return <div className="page-container"><p role="status">Treino indisponível ou ainda carregando. Volte à área do aluno e tente novamente.</p><button type="button" className="btn btn-primary" onClick={() => navigate('/area-do-aluno')}>Voltar à área do aluno</button></div>;
+    if (id && (!workoutSource||!(role==='aluno'?(workoutSource.studentId??workoutSource.student_id)===session?.user?.id:role==='professor'&&workoutSource.user_id===session?.user?.id))) {
+        return <div className="page-container"><p role="status">Treino indisponível ou ainda carregando. Volte à área do aluno e tente novamente.</p><button type="button" className="btn btn-primary" onClick={() => navigate(role==='professor'?'/workouts':'/area-do-aluno')}>Voltar aos treinos</button></div>;
     }
     if (localDraft) {
         if (draftConflict) return <div className="page-container"><h2>Treino atualizado pelo treinador</h2><p>Existe um rascunho anterior neste dispositivo. Para evitar misturar prescrições, volte e converse com o treinador ou reinicie com a versão atual.</p><div style={{display:'flex',flexWrap:'wrap',gap:10,marginTop:16}}><button type="button" className="btn" onClick={()=>navigate('/area-do-aluno')}>Voltar sem perder rascunho</button><button type="button" className="btn btn-primary" onClick={()=>{if(!window.confirm('Descartar o rascunho anterior e iniciar com a prescrição atual?'))return;try{localStorage.removeItem(draftKey);setDraftConflict(false);setPendingSync(false);setHydratedKey(draftKey);}catch{setDraftNotice('Não foi possível remover o rascunho.');}}}>Reiniciar treino</button></div>{draftNotice&&<p role="status">{draftNotice}</p>}</div>;
