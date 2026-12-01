@@ -503,7 +503,7 @@ export const WorkoutProvider = ({ children }) => {
   const bulkDeleteWorkouts = async (ids) => {
     if (!coach||!Array.isArray(ids)||!ids.length||ids.some(id=>!canEdit(workouts.find(w=>w.id===id))))return false;
     try {
-      const { error } = await supabase
+      const { data,error } = await supabase
         .from('workouts')
         .delete()
         .in('id', ids).eq('user_id',uid).select('id');
