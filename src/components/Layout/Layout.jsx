@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { Home, PlusCircle, Activity, Users, TrendingUp, Scale, LogOut, Calculator, Menu, X, Heart, ClipboardList, CalendarDays } from 'lucide-react';
+import { Home, PlusCircle, Activity, Users, TrendingUp, Scale, LogOut, Calculator, Menu, X, Heart, ClipboardList, CalendarDays, FileText } from 'lucide-react';
 import clsx from 'clsx';
 import { useStudent } from '../../context/StudentContext';
 import { useAuth } from '../../context/AuthContext';
@@ -16,7 +16,8 @@ const COACH_LINKS = [
     { to: '/students', label: 'Gerenciar alunos', icon: Users },
     { to: '/perfil-esportivo', label: 'Perfil esportivo', icon: Heart },
     { to: '/avaliacoes-esportivas', label: 'Avaliações esportivas', icon: ClipboardList },
-    { to: '/periodizacao', label: 'Periodização', icon: CalendarDays }
+    { to: '/periodizacao', label: 'Periodização', icon: CalendarDays },
+    { to: '/relatorios', label: 'Relatórios', icon: FileText }
 ];
 const STUDENT_LINKS = [
     { to: '/area-do-aluno', label: 'Início', icon: Home },
@@ -25,7 +26,8 @@ const STUDENT_LINKS = [
     { to: '/weight', label: 'Medidas corporais', short: 'Medidas', icon: Scale },
     { to: '/perfil-esportivo', label: 'Perfil e recuperação', icon: Heart },
     { to: '/avaliacoes-esportivas', label: 'Avaliações esportivas', icon: ClipboardList },
-    { to: '/periodizacao', label: 'Calendário semanal', icon: CalendarDays }
+    { to: '/periodizacao', label: 'Calendário semanal', icon: CalendarDays },
+    { to: '/relatorios', label: 'Meus relatórios', icon: FileText }
 ];
 
 const Layout = ({ children }) => {
