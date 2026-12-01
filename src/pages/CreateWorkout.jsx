@@ -12,6 +12,7 @@ import { getEndurancePrescription, isPlannedEndurance, derivePace } from '../ser
 import { powerStress } from '../services/enduranceCalculators';
 import ActivityImport from '../components/Student/ActivityImport';
 import WorkoutExport from '../components/WorkoutExport';
+import {draftKeyFor,ownedPlanned,readDraft,writeDraft,matchesRevision} from '../services/workoutDrafts';
 
 import { useStudent } from '../context/StudentContext';
 
@@ -353,20 +354,23 @@ const TrainingLog = () => {
     const [elevation, setElevation] = useState('');
 
     // Student workout drafts are isolated by authenticated user and workout.
-    const draftKey = role === 'aluno' && session?.user?.id && id
-        ? 'jv:workout-draft:v2:' + session.user.id + ':' + id : null;
+    const draftKey = role === 'aluno' ? draftKeyFor(session?.user?.id,id) : null;
     const [hydratedKey, setHydratedKey] = useState(null);
     const [confirmed, setConfirmed] = useState({});
     const [activeBlock, setActiveBlock] = useState(null);
     const [draftNotice, setDraftNotice] = useState('');
     const [draftConflict,setDraftConflict]=useState(false);
+    const [pendingSync,setPendingSync]=useState(false);
+    const [online,setOnline]=useState(()=>navigator.onLine);
+    useEffect(()=>{const update=()=>setOnline(navigator.onLine);window.addEventListener('online',update);window.addEventListener('offline',update);return()=>{window.removeEventListener('online',update);window.removeEventListener('offline',update);};},[]);
     const [saving, setSaving] = useState(false);
     const savingRef = useRef(false);
     const initialized = useRef(null);
     const workoutSource = id ? getWorkoutById(id) : null;
     const plannedCardio = isPlannedEndurance(workoutSource);
     const prescription = getEndurancePrescription(workoutSource) || workoutSource?.meta?.prescription;
-    const progressive = Boolean(draftKey && workoutSource && workoutSource.status === 'planned' && (workoutSource.activity_type || 'weightlifting') === 'weightlifting');
+    const localDraft = Boolean(draftKey && ownedPlanned(workoutSource,session?.user?.id));
+    const progressive = Boolean(localDraft && (workoutSource.activity_type || 'weightlifting') === 'weightlifting');
     const progressGroups = (() => {
         const groups = new Map();
         exercises.forEach((ex, index) => {
@@ -382,11 +386,11 @@ const TrainingLog = () => {
     const isConfirmed = group => confirmed[group.key] === signature(group);
     const allConfirmed = progressGroups.length > 0 && progressGroups.every(isConfirmed);
     const currentGroup = progressGroups.find(g => g.key === activeBlock) || null;
-    const persistDraft = (nextConfirmed = confirmed, nextBlock = activeBlock) => {
-        if (!draftKey || hydratedKey !== draftKey) return false;
+    const persistDraft = (nextConfirmed = confirmed, nextBlock = activeBlock, pending = pendingSync) => {
+        if (!localDraft || hydratedKey !== draftKey || draftConflict) return false;
         try {
-            localStorage.setItem(draftKey, JSON.stringify({ exercises, observations, sessionRpe, durationMinutes, workoutDate, category, confirmed: nextConfirmed, activeBlock: nextBlock, prescriptionRevision: workoutSource?.meta?.prescriptionRevision || '' }));
-            setDraftNotice('Rascunho salvo neste dispositivo.');
+            writeDraft(localStorage,draftKey,{exercises,observations,sessionRpe,durationMinutes,workoutDate,category,confirmed:nextConfirmed,activeBlock:nextBlock,prescriptionRevision:workoutSource?.meta?.prescriptionRevision||'',activityType,distance,avgHr,avgWatts,avgPace,elevation,normalizedPower,sessionFtp,activityImport,pendingSync:pending});
+            setDraftNotice(pending?'Treino salvo neste dispositivo; envio pendente.':'Rascunho salvo neste dispositivo.');
             return true;
         } catch {
             setDraftNotice('Não foi possível salvar o rascunho neste dispositivo. Mantenha a tela aberta.');
@@ -394,10 +398,10 @@ const TrainingLog = () => {
         }
     };
     useEffect(() => {
-        if (progressive && hydratedKey === draftKey && !savingRef.current) persistDraft();
+        if (localDraft && hydratedKey === draftKey && !savingRef.current && !draftConflict && initialized.current === draftKey+':'+(workoutSource?.meta?.prescriptionRevision||'')) persistDraft();
         // Persist every edited field after initial hydration; never overwrite a draft with default state.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [progressive, hydratedKey, draftKey, exercises, observations, sessionRpe, durationMinutes, workoutDate, category, confirmed, activeBlock]);
+    }, [localDraft, hydratedKey, draftKey, exercises, observations, sessionRpe, durationMinutes, workoutDate, category, confirmed, activeBlock, activityType,distance,avgHr,avgWatts,avgPace,elevation,normalizedPower,sessionFtp,activityImport,pendingSync,draftConflict]);
     const confirmBlock = group => {
         const next = { ...confirmed, [group.key]: signature(group) };
         if (persistDraft(next, null)) {
@@ -418,6 +422,7 @@ const TrainingLog = () => {
                 initialized.current = initKey;
                 setHydratedKey(null);
                 setDraftConflict(false);
+                setPendingSync(false);
                 setActivityImport(null);
                 setConfirmed({});
                 setActiveBlock(null);
@@ -445,27 +450,29 @@ const TrainingLog = () => {
                 setSessionFtp(separateActual ? '' : (workoutToEdit.meta?.powerMetrics?.ftp ?? ''));
                 setAvgPace(separateActual ? '' : (workoutToEdit.average_pace ?? ''));
                 setElevation(separateActual ? '' : (workoutToEdit.elevation_gain ?? ''));
-                if (draftKey && workoutToEdit.status === 'planned' && (workoutToEdit.activity_type || 'weightlifting') === 'weightlifting') {
+                if (draftKey && ownedPlanned(workoutToEdit,session?.user?.id)) {
                     try {
-                        const raw = localStorage.getItem(draftKey);
-                        if (raw) {
-                            const draft = JSON.parse(raw);
-                            if ((draft.prescriptionRevision || '') !== (workoutToEdit.meta?.prescriptionRevision || '')) {
+                        const draft=readDraft(localStorage,draftKey);
+                        if (draft) {
+                            if (!matchesRevision(draft,workoutToEdit)) {
                                 setDraftConflict(true);
                                 return; // Never silently overwrite the old local draft with a revised prescription.
                             }
                             if (Array.isArray(draft.exercises)) setExercises(draft.exercises);
                             setObservations(draft.observations ?? workoutToEdit.observations ?? '');
-                            setSessionRpe(draft.sessionRpe ?? workoutToEdit.session_rpe ?? '');
-                            setDurationMinutes(draft.durationMinutes ?? workoutToEdit.duration_minutes ?? '');
+                            setSessionRpe(draft.sessionRpe ?? (separateActual?'':workoutToEdit.session_rpe??''));
+                            setDurationMinutes(draft.durationMinutes ?? (separateActual?'':workoutToEdit.duration_minutes??''));
+                            if(separateActual){setDistance(draft.distance??'');setAvgHr(draft.avgHr??'');setAvgWatts(draft.avgWatts??'');setAvgPace(draft.avgPace??'');setElevation(draft.elevation??'');setNormalizedPower(draft.normalizedPower??'');setSessionFtp(draft.sessionFtp??'');setActivityImport(draft.activityImport||null);}
+                            setPendingSync(!!draft.pendingSync);
                             if (draft.workoutDate) setWorkoutDate(draft.workoutDate);
                             if (draft.category) setCategory(draft.category);
                             setConfirmed(draft.confirmed || {});
                             setActiveBlock(null);
-                            setDraftNotice('Rascunho recuperado neste dispositivo.');
+                            setDraftNotice(draft.pendingSync?'Treino recuperado; envio pendente.':'Rascunho recuperado neste dispositivo.');
                         }
                     } catch {
-                        setDraftNotice('Não foi possível recuperar o rascunho local.');
+                        setDraftNotice('Não foi possível recuperar o rascunho local. Reinicie somente se desejar descartá-lo.');
+                        setDraftConflict(true);return;
                     }
                     setHydratedKey(draftKey);
                 }
@@ -559,7 +566,8 @@ const TrainingLog = () => {
     };
 
     const handleSubmit = async () => {
-        if (savingRef.current) return;
+        if (savingRef.current || draftConflict || (localDraft&&hydratedKey!==draftKey)) return;
+        if(role==='aluno'&&id&&(!workoutSource||(workoutSource.studentId??workoutSource.student_id)!==session?.user?.id))return;
         if (progressive && !allConfirmed) {
             alert('Confirme todos os blocos antes de finalizar o treino.');
             return;
@@ -678,8 +686,14 @@ const TrainingLog = () => {
 
     const saveAndRedirect = async (data) => {
         if (isEditing && id) {
-            const ok = await updateWorkout(id, data);
-            if (!ok) return;
+            if(localDraft){
+                const persisted=persistDraft(confirmed,activeBlock,true);
+                if(persisted)setPendingSync(true);
+                if(!navigator.onLine){setDraftNotice(persisted?'Sem conexão. Treino salvo neste dispositivo; finalize novamente quando voltar à internet.':'Sem conexão e sem armazenamento local. Mantenha esta tela aberta.');return;}
+            }
+            const expected=localDraft?{studentId:session.user.id,date:workoutSource.date,revision:workoutSource.meta?.prescriptionRevision||''}:null;
+            const ok = await updateWorkout(id, data,expected);
+            if (!ok) {if(localDraft)setDraftNotice('Envio não confirmado. Confira a conexão ou se o treino já foi concluído; o rascunho permanece neste dispositivo se o armazenamento estiver disponível.');return;}
         } else {
             const ok = await addWorkout(data);
             if (!ok) return;
@@ -734,27 +748,31 @@ const TrainingLog = () => {
     // --- Progress counter for mobile ---
     const filledCount = exercises.filter(ex => ex.name.trim() !== '').length;
 
-    if (draftKey && id && !workoutSource) {
+    if (draftKey && id && (!workoutSource||(workoutSource.studentId??workoutSource.student_id)!==session?.user?.id)) {
         return <div className="page-container"><p role="status">Treino indisponível ou ainda carregando. Volte à área do aluno e tente novamente.</p><button type="button" className="btn btn-primary" onClick={() => navigate('/area-do-aluno')}>Voltar à área do aluno</button></div>;
     }
-    if (progressive) {
-        if (draftConflict) return <div className="page-container"><h2>Treino atualizado pelo treinador</h2><p>Existe um rascunho anterior neste dispositivo. Para evitar misturar prescrições, volte e converse com o treinador ou reinicie com a versão atual.</p><div style={{display:'flex',flexWrap:'wrap',gap:10,marginTop:16}}><button type="button" className="btn" onClick={()=>navigate('/area-do-aluno')}>Voltar sem perder rascunho</button><button type="button" className="btn btn-primary" onClick={()=>{if(!window.confirm('Descartar o rascunho anterior e iniciar com a prescrição atual?'))return;try{localStorage.removeItem(draftKey);setDraftConflict(false);setHydratedKey(draftKey);}catch{setDraftNotice('Não foi possível remover o rascunho.');}}}>Reiniciar treino</button></div>{draftNotice&&<p role="status">{draftNotice}</p>}</div>;
+    if (localDraft) {
+        if (draftConflict) return <div className="page-container"><h2>Treino atualizado pelo treinador</h2><p>Existe um rascunho anterior neste dispositivo. Para evitar misturar prescrições, volte e converse com o treinador ou reinicie com a versão atual.</p><div style={{display:'flex',flexWrap:'wrap',gap:10,marginTop:16}}><button type="button" className="btn" onClick={()=>navigate('/area-do-aluno')}>Voltar sem perder rascunho</button><button type="button" className="btn btn-primary" onClick={()=>{if(!window.confirm('Descartar o rascunho anterior e iniciar com a prescrição atual?'))return;try{localStorage.removeItem(draftKey);setDraftConflict(false);setPendingSync(false);setHydratedKey(draftKey);}catch{setDraftNotice('Não foi possível remover o rascunho.');}}}>Reiniciar treino</button></div>{draftNotice&&<p role="status">{draftNotice}</p>}</div>;
         if (hydratedKey !== draftKey) return <div className="page-container"><p role="status">Carregando treino...</p></div>;
+    }
+    if (progressive) {
         return <StudentWorkoutExecution
             category={category} workoutDate={workoutDate} groups={progressGroups} currentGroup={currentGroup}
             isConfirmed={isConfirmed} allConfirmed={allConfirmed} prescribed={workoutSource.exercises || []} prescription={prescription}
             onOpen={key => setActiveBlock(key)}
             onBack={() => { if (persistDraft(confirmed, null)) setActiveBlock(null); }}
             onUpdate={(index, field, value) => setExercises(prev => prev.map((ex,i) => i === index ? { ...ex, [field]: value.replace(',', '.') } : ex))}
-            onConfirm={confirmBlock} onFinish={handleSubmit} saving={saving} notice={draftNotice}
+            onConfirm={confirmBlock} onFinish={handleSubmit} saving={saving} notice={(!online?'Sem conexão · ':'')+(draftNotice||'Rascunho neste dispositivo.')}
             duration={durationMinutes} setDuration={setDurationMinutes}
             effort={sessionRpe} setEffort={value => setSessionRpe(value.replace(',', '.'))}
             observations={observations} setObservations={setObservations}
         />;
     }
 
+    if(localDraft&&saving)return <div className="page-container"><p role="status">Verificando e enviando treino...</p></div>;
     return (
         <div className={clsx("page-container animate-fade-in", isEditing && styles.editingMode)}>
+            {localDraft&&<div className="glass-panel" role="status" style={{padding:12,marginBottom:12,fontSize:'.85rem'}}>{!online?'Sem conexão · ':''}{draftNotice||'Preenchimento salvo neste dispositivo.'}{pendingSync&&online?' Conexão disponível: finalize novamente para enviar.':''}</div>}
 
             {/* MAIN ACTIVITY SELECTOR - TOP LEVEL (Controlled Visibility) */}
             {!isEditing && (
@@ -1141,7 +1159,7 @@ const TrainingLog = () => {
             {/* Save Button — sticky on mobile via CSS */}
             <div className={styles.pageActions}>
                 <button onClick={handleSubmit} disabled={saving} className="btn-primary" style={{ minWidth: '200px', fontSize: '1.1rem' }}>
-                    <Save size={20} style={{ marginRight: '8px' }} /> {saving ? 'Salvando...' : isEditing ? 'Atualizar Treino' : 'Salvar Treino'}
+                    <Save size={20} style={{ marginRight: '8px' }} /> {saving ? 'Salvando...' : localDraft ? (online?'Finalizar treino':'Guardar para enviar depois') : isEditing ? 'Atualizar Treino' : 'Salvar Treino'}
                 </button>
             </div>
         </div>
