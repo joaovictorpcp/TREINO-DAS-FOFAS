@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { supabase } from '../services/supabase';
 import { useAuth } from './AuthContext';
+import { exerciseForWeek } from '../services/weeklyProgression';
 
 /* eslint-disable react-refresh/only-export-components */
 
@@ -799,7 +800,7 @@ export const WorkoutProvider = ({ children }) => {
 
         // Helper to create workout for a specific date
         const createWorkoutForDate = (dateObj) => {
-          const exercises = (modality === 'weightlifting' ? (base.exercises || []) : []).map(ex => ({
+          const exercises = (modality === 'weightlifting' ? (base.exercises || []) : []).map(ex => exerciseForWeek(ex, override)).map(ex => ({
             id: crypto.randomUUID(),
             name: ex.name,
             sets: ex.sets,
@@ -849,7 +850,7 @@ export const WorkoutProvider = ({ children }) => {
               programName: name,
               programId,
               objective: programData.objective || '',
-              phase: programData.phase || '',
+              phase: override.phase || programData.phase || '',
               targetDate: programData.targetDate || null,
               prescription: {
                 duration: modality === 'weightlifting' ? null : (duration || null),
