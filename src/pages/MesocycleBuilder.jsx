@@ -8,6 +8,8 @@ import {generateProgression,progressionOptions,exerciseForWeek} from '../service
 import PrescriptionAssistant,{usePrescriptionReferences} from '../components/PrescriptionAssistant';
 import {targetLabel} from '../services/prescriptionTargets';
 import {hybridHistory,baseVolume,hybridDecision} from '../services/hybridProgression';
+import StructuredWorkoutEditor from '../components/StructuredWorkoutEditor';
+import {resolveVolume,effectiveBlocks} from '../services/structuredWorkout';
 
 // ── Cores por letra de bloco (A, B, C, D...) ──
 const BLOCK_COLORS = {
@@ -214,7 +216,7 @@ const Builder = ({selectedStudentId}) => {
             const decision=hybridDecision(hybridHistory(workouts,selectedStudentId,sport),baseVolume(prev,sport,modalityOf),sport,review,progression.growth);
             const options=progressionMode==='hybrid'?{...progression,growth:String(decision.growth),strengthGrowth:'0',maxBuildSteps:decision.maxBuildSteps}:progression;
             const first=w.weekOverrides?.[1]||{};
-            const effective=progressionMode==='hybrid'?{...w,duration:first.duration||w.duration,distance:first.distance||w.distance,rpe:first.rpe||w.rpe,exercises:(w.exercises||[]).map(ex=>exerciseForWeek(ex,first))}:w;
+            const effective={...w,...(progressionMode==='hybrid'?{duration:first.duration||w.duration,distance:first.distance||w.distance,rpe:first.rpe||w.rpe,exercises:(w.exercises||[]).map(ex=>exerciseForWeek(ex,first))}:{}),blocks:effectiveBlocks(w,first)};
             if(progressionMode==='hybrid'&&first.skip)return w;
             return {...w,weekOverrides:generateProgression(effective,sport,config.weeks,options)||w.weekOverrides};
         }));
@@ -240,8 +242,9 @@ const Builder = ({selectedStudentId}) => {
                 for (let n=1; n<=config.weeks; n++) {
                     const o = w.weekOverrides?.[n] || {};
                     if (o.skip) continue;
-                    const duration = o.duration || w.duration;
-                    const distance = o.distance || w.distance;
+                    const resolved=resolveVolume(w,o,modalityOf(w));
+                    if(!resolved.valid){alert(w.name+' · semana '+n+': '+resolved.error);return;}
+                    const {duration,distance}=resolved;
                     const rpe = o.rpe || w.rpe;
                     if ((!positive(duration) && !positive(distance)) || !optionalRange(duration,1,1440) || !optionalRange(distance,0.01,100000) || !optionalRange(rpe,0,10)) {
                         alert('Confira duração, distância e PSE de ' + w.name + ', semana ' + n + '.'); return;
@@ -335,14 +338,15 @@ const Builder = ({selectedStudentId}) => {
             for (const w of baseWorkouts) {
                 const o=w.weekOverrides?.[i+1] || {};
                 if (o.skip) continue;
+                const resolved=resolveVolume(w,o,modalityOf(w));
                 for (const day of w.scheduledDays) {
                     const d=new Date(weekStart);d.setDate(d.getDate()+(day-d.getDay()+7)%7);
                     if (config.targetDate && dateKey(d)>config.targetDate) continue;
                     row.total++;
                     switch (modalityOf(w)) {
-                        case 'running': row.run++; row.runKm+=Math.max(0,Number(o.distance||w.distance)||0); break;
-                        case 'cycling': row.bike++; row.bikeMin+=Math.max(0,Number(o.duration||w.duration)||0); break;
-                        case 'swimming': row.swim++; row.swimM+=Math.max(0,Number(o.distance||w.distance)||0); break;
+                        case 'running': row.run++; row.runKm+=Math.max(0,Number(resolved.distance)||0); break;
+                        case 'cycling': row.bike++; row.bikeMin+=Math.max(0,Number(resolved.duration)||0); break;
+                        case 'swimming': row.swim++; row.swimM+=Math.max(0,Number(resolved.distance)||0); break;
                         case 'weightlifting': row.strength++; break;
                     }
                 }
@@ -913,6 +917,7 @@ const Builder = ({selectedStudentId}) => {
                             onApply={t=>handleBaseWorkoutChange(activeTab,'intensityTarget',t)}
                             onClear={()=>handleBaseWorkoutChange(activeTab,'intensityTarget',null)}
                             onLoad={(exerciseId,t)=>setBaseWorkouts(prev=>prev.map(w=>w.id===activeTab?{...w,exercises:w.exercises.map(ex=>ex.id===exerciseId?{...ex,load:String(t.low),loadReference:t}:ex)}:w))}/>
+                        {currentType!=='weightlifting'&&<StructuredWorkoutEditor key={activeTab+':'+currentType} blocks={currentWorkout.blocks||[]} sport={currentType} intensityTarget={currentWorkout.intensityTarget} onChange={blocks=>handleBaseWorkoutChange(activeTab,'blocks',blocks)}/>}
                         <details className="glass-panel" style={{padding:16,marginBottom:16}}>
                             <summary style={{cursor:'pointer',fontWeight:700}}>Progressão por semana · {currentWorkout.name}</summary>
                             <p style={{color:'var(--text-secondary)',fontSize:'.85rem'}}>Preencha a semana base e gere sugestões para as seguintes. Campos vazios mantêm a base. Alterações manuais são preservadas ao gerar novamente.</p>
@@ -942,7 +947,7 @@ const Builder = ({selectedStudentId}) => {
                                 <button type="button" className="btn btn-primary" onClick={()=>autoProgress(false)}>Gerar semanas deste treino</button>
                                 <button type="button" className="btn" onClick={()=>autoProgress(true)}>Gerar todos os treinos</button>
                             </div>
-                            <small style={{display:'block',margin:'10px 0',color:'var(--text-secondary)'}}>Sugestão matemática, não regra fisiológica: mantém a intensidade alvo e não reescreve intervalos. Na força, a carga não aumenta por padrão; descarga reduz séries. Confira carga recente, recuperação e coerência entre volume e parte principal. Nenhuma sessão é publicada ao gerar.</small>
+                            <small style={{display:'block',margin:'10px 0',color:'var(--text-secondary)'}}>Sugestão matemática, não regra fisiológica: mantém a intensidade alvo e não reescreve intervalos. Na força, a carga não aumenta por padrão; descarga reduz séries. Para etapas estruturadas, só blocos contínuos autorizados são ajustados; os demais exigem revisão manual. Confira carga recente, recuperação e coerência entre volume e parte principal. Nenhuma sessão é publicada ao gerar.</small>
                             {progressionNotice&&<p role="status">{progressionNotice}</p>}</>}
                             {Array.from({length:Math.min(24,Math.max(0,config.weeks || 0))},(_,i)=>i+1).map(n=>{
                                 const o = currentWorkout.weekOverrides?.[n] || {};
@@ -966,6 +971,8 @@ const Builder = ({selectedStudentId}) => {
                                             </div>})}
                                         </div>}
                                         {currentType!=='weightlifting'&&currentWorkout.intensityTarget?.sport===currentType&&<label style={{display:'flex',gap:8,alignItems:'center'}}><input type="checkbox" checked={o.intensityTarget!==null} onChange={e=>updateWeek(n,'intensityTarget',e.target.checked?undefined:null)}/> Manter alvo {targetLabel(o.intensityTarget===null?currentWorkout.intensityTarget:(o.intensityTarget||currentWorkout.intensityTarget))} nesta semana</label>}
+                                        {currentType!=='weightlifting'&&<StructuredWorkoutEditor blocks={effectiveBlocks(currentWorkout,o)} sport={currentType} intensityTarget={o.intensityTarget===null?null:o.intensityTarget||currentWorkout.intensityTarget} title="Etapas desta semana" onChange={blocks=>updateWeek(n,'blocks',blocks)}/>}
+                                        {currentType!=='weightlifting'&&effectiveBlocks(currentWorkout,o).length>0&&(()=>{const r=resolveVolume(currentWorkout,o,currentType);return <small>{r.valid?'Volume utilizado: '+(r.duration??'—')+' min · '+(r.distance??'—')+' '+(currentType==='swimming'?'m':'km'):r.error}</small>})()}
                                         <label>Orientação específica<textarea className="input" rows={2} value={o.mainSet ?? ''} onChange={e=>updateWeek(n,'mainSet',e.target.value)} placeholder="Ex.: descarga, intervalos, ajuste de carga"/></label>
                                     </>}
                                 </div>;
