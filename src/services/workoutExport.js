@@ -1,6 +1,7 @@
 import {getEndurancePrescription} from './endurancePrescription.js';
 import {fitCrc} from './activityImport.js';
 import {targetLabel} from './prescriptionTargets.js';
+import {compileBlocks,blockText} from './structuredWorkout.js';
 const sports={running:1,cycling:2,swimming:5};
 const labels={running:'Corrida',cycling:'Ciclismo',swimming:'Natação',weightlifting:'Musculação'};
 const positive=v=>v!=null&&String(v).trim()!==''&&Number.isFinite(Number(v))&&Number(v)>0;
@@ -17,11 +18,13 @@ export function workoutText(w){
  if(p.subtitle)lines.push(p.subtitle);
  if(p.drills)lines.push('Aquecimento: '+p.drills);
  if(p.mainSet)lines.push('Parte principal: '+p.mainSet);
+ if(p.blocks?.length)lines.push('Etapas estruturadas:\n'+(blockText(p.blocks,type)||'Etapas inválidas; consulte o treinador.'));
  if(type==='weightlifting')for(const ex of w.exercises||[])lines.push([ex.block,ex.name,ex.sets&&ex.reps?ex.sets+' × '+ex.reps:'',ex.load?'Carga: '+ex.load+' kg':'',ex.rest?'Descanso: '+ex.rest:'',ex.targetRpe?'PSE alvo: '+ex.targetRpe:''].filter(Boolean).join(' · '));
  return lines.filter(Boolean).join('\n');
 }
 export function defaultSteps(w){
  const p=getEndurancePrescription(w)||{};
+ if(p.blocks?.length)return compileBlocks(p.blocks,w.activity_type)?.steps||[];
  const t=p.intensityTarget;
  // An overall intensity is not a structured interval. Keep default open when a detailed main set exists.
  const candidate=t?.sport===w.activity_type&&w.activity_type!=='swimming'&&!String(p.mainSet||'').trim()?
