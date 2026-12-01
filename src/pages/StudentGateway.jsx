@@ -24,8 +24,7 @@ const StudentGateway = () => {
     const handleDelete = (e, id, name) => {
         e.stopPropagation();
         if (window.confirm(`Tem certeza que deseja remover ${name}? Todo o histórico será perdido.`)) {
-            deleteStudent(id);
-            clearWorkouts(id);
+            deleteStudent(id); // User deletion is administrative; never cascade-delete workouts from this UI.
         }
     };
 
