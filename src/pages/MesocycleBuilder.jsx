@@ -7,6 +7,7 @@ import styles from './MesocycleBuilder.module.css';
 import {generateProgression,progressionOptions,exerciseForWeek} from '../services/weeklyProgression';
 import PrescriptionAssistant,{usePrescriptionReferences} from '../components/PrescriptionAssistant';
 import {targetLabel} from '../services/prescriptionTargets';
+import {hybridHistory,baseVolume,hybridDecision} from '../services/hybridProgression';
 
 // ── Cores por letra de bloco (A, B, C, D...) ──
 const BLOCK_COLORS = {
@@ -36,6 +37,8 @@ const Builder = ({selectedStudentId}) => {
     const [saving, setSaving] = useState(false);
     const [progression,setProgression]=useState({growth:'5',deloadEvery:'4',deload:'25',taper:'0',strengthGrowth:'0'});
     const [progressionNotice,setProgressionNotice]=useState('');
+    const [progressionMode,setProgressionMode]=useState('hybrid');
+    const [review,setReview]=useState('unknown');
     const savingRef = useRef(false);
     const [step, setStep] = useState(1); // 1: Config, 2: Base Week
 
@@ -204,8 +207,15 @@ const Builder = ({selectedStudentId}) => {
     }));
     const autoProgress = all => {
         if(!progressionOptions(progression)){setProgressionNotice('Confira os limites de progressão.');return;}
-        setBaseWorkouts(prev=>prev.map(w=>all||w.id===activeTab?{...w,weekOverrides:generateProgression(w,modalityOf(w),config.weeks,progression)||w.weekOverrides}:w));
-        setProgressionNotice('Sugestões preenchidas. Campos ajustados manualmente foram preservados. Revise todos os volumes e as orientações antes de finalizar.');
+        if(progressionMode==='manual')return;
+        setBaseWorkouts(prev=>prev.map(w=>{
+            if(!all&&w.id!==activeTab)return w;
+            const sport=modalityOf(w);
+            const decision=hybridDecision(hybridHistory(workouts,selectedStudentId,sport),baseVolume(prev,sport,modalityOf),sport,review,progression.growth);
+            const options=progressionMode==='hybrid'?{...progression,growth:String(decision.growth),strengthGrowth:'0',maxBuildSteps:decision.maxBuildSteps}:progression;
+            return {...w,weekOverrides:generateProgression(w,sport,config.weeks,options)||w.weekOverrides};
+        }));
+        setProgressionNotice(progressionMode==='hybrid'?'Sugestões híbridas preenchidas conforme histórico e revisão. Alterações manuais preservadas. Reavalie semanalmente; não há adaptação automática após publicação.':'Sugestões preenchidas. Campos ajustados manualmente foram preservados. Revise todos os volumes e as orientações antes de finalizar.');
     };
     const handleGenerate = async () => {
         if (savingRef.current) return;
@@ -307,6 +317,9 @@ const Builder = ({selectedStudentId}) => {
     // Treino ativo no momento
     const currentWorkout = baseWorkouts.find(w => w.id === activeTab) || baseWorkouts[0];
     const currentType = modalityOf(currentWorkout);
+    const hybridData=hybridHistory(workouts,selectedStudentId,currentType);
+    const hybridBase=baseVolume(baseWorkouts,currentType,modalityOf);
+    const hybrid=hybridDecision(hybridData,hybridBase,currentType,review,progression.growth);
     const preview = (() => {
         if (!config.startDate || !Number.isInteger(config.weeks) || config.weeks < 1 || config.weeks > 24) return [];
         const start = new Date(config.startDate + 'T12:00:00');
@@ -900,13 +913,26 @@ const Builder = ({selectedStudentId}) => {
                         <details className="glass-panel" style={{padding:16,marginBottom:16}}>
                             <summary style={{cursor:'pointer',fontWeight:700}}>Progressão por semana · {currentWorkout.name}</summary>
                             <p style={{color:'var(--text-secondary)',fontSize:'.85rem'}}>Preencha a semana base e gere sugestões para as seguintes. Campos vazios mantêm a base. Alterações manuais são preservadas ao gerar novamente.</p>
-                            <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(145px,1fr))',gap:10,margin:'14px 0'}}>
+                            <div style={{display:'flex',flexWrap:'wrap',gap:8,margin:'10px 0'}}>{[['manual','Manual'],['automatic','Automática'],['hybrid','Híbrida · histórico']].map(([k,l])=><button type="button" key={k} className="btn" aria-pressed={progressionMode===k} onClick={()=>{setProgressionMode(k);setProgressionNotice('');}}>{l}</button>)}</div>
+                            {progressionMode==='hybrid'&&<div style={{display:'grid',gap:9,padding:12,border:'1px solid var(--border-subtle)',borderRadius:8,fontSize:'.85rem'}}>
+                              <strong>Histórico · 28 dias completos anteriores a hoje</strong>
+                              <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(100px,1fr))',gap:8}}>{hybridData.blocks.map((b,i)=><div key={b.start}><small>Janela {i+1} · {b.start.slice(8,10)}/{b.start.slice(5,7)}</small><div><strong>{b.volume===null?'—':b.volume.toLocaleString('pt-BR',{maximumFractionDigits:1})+' '+hybridData.unit}</strong></div><small>{b.known}/{b.sessions} registros</small></div>)}</div>
+                              <p>Média semanal registrada: {hybridData.mean===null?'—':hybridData.mean.toLocaleString('pt-BR',{maximumFractionDigits:1})+' '+hybridData.unit} · Base de toda a modalidade: {hybridBase===null?'—':hybridBase.toLocaleString('pt-BR',{maximumFractionDigits:1})+' '+hybridData.unit}.</p>
+                              <small>PSE/duração: {hybridData.loadKnown}/{hybridData.sessions} sessões · Adesão identificável: {hybridData.adherence===null?'—':Math.round(hybridData.adherence*100)+'%'} · PSE ≥2 acima do alvo: {hybridData.above}/{hybridData.compared} comparáveis.</small>
+                              {currentType==='cycling'&&<small>NP e FTP registrados: {hybridData.powerKnown}/{hybridData.sessions} pedais. Potência não determina progressão sem contexto.</small>}
+                              <small>Outras modalidades nos últimos 7 dias: {hybridData.otherSessions} sessões, {hybridData.otherLoad===null?'—':Math.round(hybridData.otherLoad)+' UA'} de Session-RPE ({hybridData.otherKnown}/{hybridData.otherSessions} com dados).</small>
+                              <label>Revisão do treinador<select className="input" value={review} onChange={e=>setReview(e.target.value)}><option value="unknown">Ainda não revisei recuperação e contexto</option><option value="favorable">Revisei e considero apropriado progredir</option><option value="concern">Intercorrência / preciso revisar ou reduzir</option></select></label>
+                              <strong>{hybrid.action} · {hybrid.growth}% por semana de construção</strong>
+                              {hybrid.reasons.map(reason=><small key={reason}>{reason}</small>)}
+                              <small>Regra inicial de apoio, não modelo validado. Limite de 5% e até três aumentos são escolhas configuráveis apenas no modo automático além desses limites; no híbrido são travas de prudência. A intensidade não aumenta automaticamente. Se houver sinais de alerta, não publique sem revisar.</small>
+                            </div>}
+                            {progressionMode!=='manual'&&<><div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(145px,1fr))',gap:10,margin:'14px 0'}}>
                                 {[
-                                    ['growth','Progressão de volume (%)',0,15],
+                                    ['growth',progressionMode==='hybrid'?'Limite de progressão (%)':'Progressão de volume (%)',0,15],
                                     ['deloadEvery','Descarga a cada N semanas (0 = não)',0,8],
                                     ['deload','Redução na descarga (%)',10,60],
                                     ['taper','Redução na última semana (%)',0,60],
-                                    ['strengthGrowth','Progressão de carga de força (%)',0,5]
+                                    ...(progressionMode==='hybrid'?[]:[['strengthGrowth','Progressão de carga de força (%)',0,5]])
                                 ].map(([k,label,min,max])=><label key={k} style={{display:'grid',gap:5,fontSize:'.82rem'}}>{label}<input className="input" type="number" min={min} max={max} step={k==='deloadEvery'?1:0.5} value={progression[k]} onChange={e=>setProgression(p=>({...p,[k]:e.target.value}))}/></label>)}
                             </div>
                             <div style={{display:'flex',flexWrap:'wrap',gap:8}}>
@@ -914,7 +940,7 @@ const Builder = ({selectedStudentId}) => {
                                 <button type="button" className="btn" onClick={()=>autoProgress(true)}>Gerar todos os treinos</button>
                             </div>
                             <small style={{display:'block',margin:'10px 0',color:'var(--text-secondary)'}}>Sugestão matemática, não regra fisiológica: mantém a intensidade alvo e não reescreve intervalos. Na força, a carga não aumenta por padrão; descarga reduz séries. Confira carga recente, recuperação e coerência entre volume e parte principal. Nenhuma sessão é publicada ao gerar.</small>
-                            {progressionNotice&&<p role="status">{progressionNotice}</p>}
+                            {progressionNotice&&<p role="status">{progressionNotice}</p>}</>}
                             {Array.from({length:Math.min(24,Math.max(0,config.weeks || 0))},(_,i)=>i+1).map(n=>{
                                 const o = currentWorkout.weekOverrides?.[n] || {};
                                 return <div key={n} style={{borderTop:'1px solid var(--border-subtle)',padding:'12px 0',display:'grid',gap:8}}>
