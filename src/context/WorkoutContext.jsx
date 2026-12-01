@@ -814,6 +814,8 @@ export const WorkoutProvider = ({ children }) => {
         const distance = override.distance || base.distance_km;
         const effort = override.rpe || base.session_rpe;
         const mainSet = override.mainSet || base.main_set_description || '';
+        const chosenTarget=Object.hasOwn(override,'intensityTarget')?override.intensityTarget:base.intensityTarget;
+        const intensityTarget=chosenTarget?.sport===modality?chosenTarget:null;
         // Determine targets: either explicit multiple days, explicit single day, or fallback
         let targetDays = [];
 
@@ -839,7 +841,8 @@ export const WorkoutProvider = ({ children }) => {
             // Campos de prescrição (novos) — referência visual para o aluno
             block: ex.block || '',        // Ex: 'A1', 'B2', 'C1'
             rest: ex.rest || '',          // Ex: '60s', '90s', '120s'
-            targetRpe: ex.targetRpe || '' // Ex: 'PSE 8', 'PSE 7-8', 'Técnica'
+            targetRpe: ex.targetRpe || '', // Ex: 'PSE 8', 'PSE 7-8', 'Técnica'
+            ...(ex.loadReference?{loadReference:{...ex.loadReference,plannedLoad:ex.load}}:{})
           }));
 
           const localDate = dateObj.getFullYear() + '-' + String(dateObj.getMonth()+1).padStart(2,'0') + '-' + String(dateObj.getDate()).padStart(2,'0');
@@ -884,7 +887,8 @@ export const WorkoutProvider = ({ children }) => {
                 effort: modality === 'weightlifting' ? null : (effort || null),
                 drills: base.drills_description || '',
                 mainSet,
-                subtitle: base.subtitle || ''
+                subtitle: base.subtitle || '',
+                ...(intensityTarget?{intensityTarget}:{})
               },
               category: base.name, // Moved to meta
               scheduledDay: dateObj.getDay() // Moved to meta
