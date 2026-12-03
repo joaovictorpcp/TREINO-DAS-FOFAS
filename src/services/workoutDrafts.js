@@ -15,8 +15,9 @@ export function writeDraft(storage,key,draft){
  const entry={...draft,savedAt:new Date().toISOString(),schema:3};
  storage.setItem(key,JSON.stringify(entry));return entry;
 }
+export const prescriptionRevisionOf=w=>w?.prescription_snapshot?.capturedAt||w?.meta?.prescriptionRevision||'';
 export function matchesRevision(draft,w){
- return (draft.prescriptionRevision||'')===(w.meta?.prescriptionRevision||'')&&(!draft.activityType||draft.activityType===(w.activity_type||'weightlifting'));
+ return (draft.prescriptionRevision||'')===prescriptionRevisionOf(w)&&(!draft.activityType||draft.activityType===(w.activity_type||'weightlifting'));
 }
 export function draftHasChanges(d,w){
  if(!d)return false;
