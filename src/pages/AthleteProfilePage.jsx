@@ -3,9 +3,10 @@ import {useAuth} from '../context/AuthContext';
 import {useStudent} from '../context/StudentContext';
 import {supabase} from '../services/supabase';
 import {Activity,Heart,CalendarDays,ShieldCheck} from 'lucide-react';
+import AthleteConsent from '../components/AthleteConsent';
 import './AthleteProfilePage.css';
 
-const ENABLED=import.meta.env.VITE_ATHLETE_PROFILE_ENABLED==='true';
+const ENABLED=import.meta.env.VITE_ATHLETE_PROFILE_ENABLED!=='false';
 const dayKey=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
 const blankProfile=()=>({objective:'',experience:'',sports:[],days:[],eventDate:'',runHrMax:'',bikeHrMax:'',restingHr:'',runThresholdHr:'',bikeThresholdHr:'',runThresholdPace:'',bikeFtp:'',swimCss:'',assessmentDate:''});
 const blankDaily=()=>({sleep_hours:'',fatigue:'',discomfort:'',resting_hr:''});
@@ -89,8 +90,9 @@ function AthleteProfileForm({athleteId,ownId,athleteName}){
  <small>0 = sem fadiga ou dor; 10 = intensidade máxima percebida. Dor nova ou crescente, edema, falseio ou sintomas importantes requerem avaliação; o registro não determina liberação para treinar.</small>
  {editable&&<button className="btn btn-primary" disabled={saving||!dailyValid}>{saving?'Salvando...':ENABLED?'Salvar check-in':'Registrar demonstração'}</button>}</section>
  <section className="glass-panel jv-profile-section"><h2><CalendarDays size={18}/> Registros recentes</h2>{history.length?history.map(r=><div className="jv-profile-history" key={r.day}><strong>{r.day.split('-').reverse().join('/')}</strong><span>Sono {r.sleep_hours??'—'} h · Fadiga {r.fatigue??'—'} · Dor {r.discomfort??'—'} · FC {r.resting_hr??'—'}</span></div>):<p>Nenhum registro salvo.</p>}</section></form>}
+ {ENABLED&&own&&access&&<AthleteConsent athleteId={athleteId}/>}
  {message&&<p role="status" className="jv-profile-info">{message}</p>}
  </div>;
 }
 
-export default function AthleteProfilePage(){const {session,role}=useAuth(),{students,selectedStudentId}=useStudent();const ownId=session?.user?.id,athleteId=role==='professor'?selectedStudentId:ownId;if(!ownId||!athleteId)return <div className="page-container">Selecione um atleta.</div>;return <AthleteProfileForm key={ownId+':'+athleteId} athleteId={athleteId} ownId={ownId} athleteName={students.find(s=>s.id===athleteId)?.name}/>;}
+export default function AthleteProfilePage(){const {session,role}=useAuth(),{students,selectedStudentId}=useStudent();const [self,setSelf]=useState(false);const ownId=session?.user?.id,athleteId=role==='professor'&&!self?selectedStudentId:ownId;if(!ownId)return null;return <>{role==='professor'&&<div className="page-container" style={{paddingBottom:0}}><button className="btn" type="button" onClick={()=>setSelf(v=>!v)}>{self?'Ver aluno selecionado':'Meu perfil esportivo'}</button></div>}{athleteId?<AthleteProfileForm key={ownId+':'+athleteId} athleteId={athleteId} ownId={ownId} athleteName={self?'Meu perfil':students.find(s=>s.id===athleteId)?.name}/>:<div className="page-container">Selecione um atleta.</div>}</>;}
