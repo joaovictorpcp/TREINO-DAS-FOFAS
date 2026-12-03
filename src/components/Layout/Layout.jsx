@@ -5,6 +5,7 @@ import clsx from 'clsx';
 import { useStudent } from '../../context/StudentContext';
 import { useAuth } from '../../context/AuthContext';
 import styles from './Layout.module.css';
+import {selectedAthleteLabel} from '../../services/athleteIdentity';
 
 const COACH_LINKS = [
     { to: '/dashboard', label: 'Início', icon: Home },
@@ -37,7 +38,7 @@ const GROUPS=[
     {label:'Ferramentas e gestão',paths:['/calculator','/students']}
 ];
 const Layout = ({ children }) => {
-    const { selectedStudentId, setSelectedStudentId, students } = useStudent();
+    const { selectedStudentId, setSelectedStudentId, students, loading:athletesLoading } = useStudent();
     const { session, role, signOut } = useAuth();
     const location = useLocation();
     const navigate = useNavigate();
@@ -45,8 +46,7 @@ const Layout = ({ children }) => {
     const coach = role === 'professor';
     const links = coach ? COACH_LINKS : STUDENT_LINKS;
     const visible = Boolean(session && (coach?(selectedStudentId||location.pathname==='/calculator'):role==='aluno'));
-    const selected=(Array.isArray(students)?students:[]).find(s=>s?.id===selectedStudentId);
-    const contextLabel=coach?(selected?.name||'Nenhum atleta selecionado'):'Área do aluno';
+    const contextLabel=coach?selectedAthleteLabel(students,selectedStudentId,session?.user?.id,athletesLoading):'Área do aluno';
     const home = visible ? (coach ? (selectedStudentId?'/dashboard':'/gateway') : '/area-do-aluno') : (session ? '/gateway' : '/');
     const isWorkoutRoute = location.pathname.startsWith('/edit/') || location.pathname === '/workouts';
     const extraActive = links.slice(4).some(item => location.pathname === item.to);
