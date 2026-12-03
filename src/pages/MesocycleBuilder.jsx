@@ -12,24 +12,8 @@ import StructuredWorkoutEditor from '../components/StructuredWorkoutEditor';
 import {resolveVolume,effectiveBlocks} from '../services/structuredWorkout';
 
 // ── Cores por letra de bloco (A, B, C, D...) ──
-const BLOCK_COLORS = {
-    A: '#CCFF00', // accent-primary (verde neon)
-    B: '#00B0FF', // azul elétrico
-    C: '#FFC400', // amarelo
-    D: '#FF3D00', // vermelho neon
-    E: '#E040FB', // roxo
-    F: '#00E5FF', // ciano
-};
-
-/**
- * Retorna a cor correspondente à letra do bloco.
- * Se a letra não estiver mapeada, retorna accent-primary por padrão.
- */
-const getBlockColor = (blockLabel) => {
-    if (!blockLabel) return BLOCK_COLORS.A;
-    const letter = blockLabel.charAt(0).toUpperCase();
-    return BLOCK_COLORS[letter] || BLOCK_COLORS.A;
-};
+import {getBlockColor as colorForBlock} from '../services/blockColors';
+const getBlockColor=label=>colorForBlock(label)||'#CCFF00';
 
 const Builder = ({selectedStudentId}) => {
     const { createMesocycle, workouts } = useWorkout();
