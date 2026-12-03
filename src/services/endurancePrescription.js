@@ -1,9 +1,16 @@
 const sports = ['running','cycling','swimming'];
 export const isPlannedEndurance = w => !!w && sports.includes(w.activity_type) && String(w.status||'').toLowerCase()==='planned';
 const present = v => v != null && String(v).trim()!=='';
+// Production snapshots are maintained by the database, never inferred from completed results.
+export function getStoredPrescription(w){
+ if(!w)return null;
+ if(Object.hasOwn(w,'prescription_snapshot'))return w.prescription_snapshot&&typeof w.prescription_snapshot==='object'&&!Array.isArray(w.prescription_snapshot)?w.prescription_snapshot:null;
+ return w.meta?.prescription||null; // legacy preview and demo rows before migration
+}
 export function getEndurancePrescription(w) {
   if (!w || !sports.includes(w.activity_type)) return null;
-  if (w.meta?.prescription) return w.meta.prescription;
+  const stored=getStoredPrescription(w);
+  if(stored)return stored;
   // Old planned rows use the main fields for the prescription. Completed rows cannot be reconstructed safely.
   if (!isPlannedEndurance(w)) return null;
   return {duration:w.duration_minutes??null,distance:w.distance_km??null,
