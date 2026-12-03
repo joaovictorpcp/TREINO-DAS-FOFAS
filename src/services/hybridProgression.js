@@ -1,3 +1,4 @@
+import {getStoredPrescription} from './endurancePrescription.js';
 import {resolveVolume} from './structuredWorkout.js';
 import {completed,workoutDay,modality,sessionLoad} from './trainingLoad.js';
 import {dayKey,shiftDay} from './periodization.js';
@@ -17,9 +18,9 @@ export function hybridHistory(workouts,id,sport,today=dayKey(new Date())){
  });
  const valid=done.map(w=>volume(w,sport)).filter(x=>x!==null);
  const withLoad=done.filter(w=>sessionLoad(w)!==null);
- const due=rows.filter(w=>w.status==='planned'||(completed(w)&&(w.meta?.programId||w.meta?.prescription)));
- const compared=done.filter(w=>{const a=n(w.session_rpe),b=n(w.meta?.prescription?.effort);return a!==null&&b!==null&&a>=0&&a<=10&&b>=0&&b<=10;});
- const above=compared.filter(w=>n(w.session_rpe)-n(w.meta.prescription.effort)>=2).length;
+ const due=rows.filter(w=>w.status==='planned'||(completed(w)&&(getStoredPrescription(w)||(!Object.hasOwn(w,'prescription_snapshot')&&w.meta?.programId))));
+ const compared=done.filter(w=>{const a=n(w.session_rpe),b=n(getStoredPrescription(w)?.effort);return a!==null&&b!==null&&a>=0&&a<=10&&b>=0&&b<=10;});
+ const above=compared.filter(w=>n(w.session_rpe)-n(getStoredPrescription(w)?.effort)>=2).length;
  const other=own.filter(w=>completed(w)&&modality(w)!==sport&&workoutDay(w)>=shiftDay(today,-7));
  const otherKnown=other.map(sessionLoad).filter(v=>v!==null);
  const bike=done.filter(w=>positive(w.meta?.powerMetrics?.np)&&positive(w.meta?.powerMetrics?.ftp));
