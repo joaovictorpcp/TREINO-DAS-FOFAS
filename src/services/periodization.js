@@ -1,5 +1,5 @@
 import {completed,workoutDay,MODALITIES} from './trainingLoad.js';
-import {getEndurancePrescription} from './endurancePrescription.js';
+import {getEndurancePrescription,getStoredPrescription} from './endurancePrescription.js';
 const sport=w=>w.activity_type||'weightlifting';
 export const dayKey=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 export const shiftDay=(key,days)=>{const d=new Date(key+'T12:00:00');d.setDate(d.getDate()+days);return dayKey(d);};
@@ -16,7 +16,7 @@ const positive=v=>v!=null&&String(v).trim()!==''&&Number.isFinite(Number(v))&&Nu
 export function volumeFor(w,actual=false){
  const type=sport(w),unit=type==='running'?'km':type==='cycling'?'min':type==='swimming'?'m':'sessões';
  if(actual&&!completed(w))return {value:null,unit};
- if(type==='weightlifting')return {value:actual?1:(w.status==='planned'||w.meta?.programId||w.meta?.mesocycle||w.meta?.prescription?1:null),unit};
+ if(type==='weightlifting')return {value:actual?1:(w.status==='planned'||getStoredPrescription(w)||(!Object.hasOwn(w,'prescription_snapshot')&&(w.meta?.programId||w.meta?.mesocycle))?1:null),unit};
  const p=getEndurancePrescription(w);
  const raw=actual?(type==='cycling'?w.duration_minutes:w.distance_km):(type==='cycling'?p?.duration:p?.distance);
  return {value:positive(raw),unit};
