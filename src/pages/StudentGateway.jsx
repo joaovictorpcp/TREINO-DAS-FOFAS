@@ -8,7 +8,7 @@ import { UserCircle, Trash2, Plus } from 'lucide-react';
 const StudentGateway = () => {
     const { students, setSelectedStudentId, deleteStudent } = useStudent();
     const { workouts, clearWorkouts } = useWorkout();
-    const { logout } = useAuth();
+    const { logout,session,role } = useAuth();
     const navigate = useNavigate();
 
     // Clear selection on mount (when returning to Home)
@@ -154,14 +154,15 @@ const StudentGateway = () => {
                 </div>
 
                 {/* Empty State */}
-                {(!students || students.length === 0) && (
+                {(!students || !students.some(s=>s.role==='aluno')) && (
                     <div style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '2rem' }}>
                         Nenhuma atleta cadastrada. Peça para suas alunas criarem uma conta!
                     </div>
                 )}
 
                 {/* Student Rows */}
-                {(students || []).map(student => {
+                {role==='professor'&&session?.user?.id&&<button type="button" className="btn btn-primary" onClick={()=>handleSelect(session.user.id)}>Meu planejamento pessoal</button>}
+                {(students || []).filter(s=>s.role==='aluno').map(student => {
                     const count = studentStats[student.id] || 0;
 
                     // Como ainda vamos desenvolver sessões e atividades reais futuramente, 
