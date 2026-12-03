@@ -1,4 +1,4 @@
-import {getEndurancePrescription} from './endurancePrescription.js';
+import {getEndurancePrescription,getStoredPrescription} from './endurancePrescription.js';
 import {fitCrc} from './activityImport.js';
 import {targetLabel} from './prescriptionTargets.js';
 import {compileBlocks,blockText} from './structuredWorkout.js';
@@ -7,7 +7,7 @@ const labels={running:'Corrida',cycling:'Ciclismo',swimming:'Natação',weightli
 const positive=v=>v!=null&&String(v).trim()!==''&&Number.isFinite(Number(v))&&Number(v)>0;
 const nameOf=w=>String(w.category||w.meta?.category||labels[w.activity_type||'weightlifting']||'Treino');
 export function workoutText(w){
- const type=w.activity_type||'weightlifting',p=getEndurancePrescription(w)||w.meta?.prescription||{};
+ const type=w.activity_type||'weightlifting',p=getEndurancePrescription(w)||getStoredPrescription(w)||{};
  const lines=['JV Performance — '+nameOf(w),labels[type]||type,String(w.date||'').slice(0,10)];
  if(positive(p.duration))lines.push('Duração: '+p.duration+' min');
  if(positive(p.distance))lines.push('Distância: '+p.distance+' '+(p.distanceUnit|| (type==='swimming'?'m':'km')));
@@ -19,7 +19,7 @@ export function workoutText(w){
  if(p.drills)lines.push('Aquecimento: '+p.drills);
  if(p.mainSet)lines.push('Parte principal: '+p.mainSet);
  if(p.blocks?.length)lines.push('Etapas estruturadas:\n'+(blockText(p.blocks,type)||'Etapas inválidas; consulte o treinador.'));
- if(type==='weightlifting')for(const ex of w.exercises||[])lines.push([ex.block,ex.name,ex.sets&&ex.reps?ex.sets+' × '+ex.reps:'',ex.load?'Carga: '+ex.load+' kg':'',ex.rest?'Descanso: '+ex.rest:'',ex.targetRpe?'PSE alvo: '+ex.targetRpe:''].filter(Boolean).join(' · '));
+ if(type==='weightlifting')for(const ex of p.exercises||w.exercises||[])lines.push([ex.block,ex.name,ex.sets&&ex.reps?ex.sets+' × '+ex.reps:'',ex.load?'Carga: '+ex.load+' kg':'',ex.rest?'Descanso: '+ex.rest:'',ex.targetRpe?'PSE alvo: '+ex.targetRpe:''].filter(Boolean).join(' · '));
  return lines.filter(Boolean).join('\n');
 }
 export function defaultSteps(w){
