@@ -21,18 +21,7 @@ import { useStudent } from '../context/StudentContext';
 /* ============================================================
    BLOCK COLOR MAP — colored left border per block letter
    ============================================================ */
-const BLOCK_COLORS = {
-    A: '#CCFF00',
-    B: '#00B0FF',
-    C: '#FFC400',
-    D: '#FF3D00',
-};
-
-const getBlockColor = (block) => {
-    if (!block) return null;
-    const letter = block.charAt(0).toUpperCase();
-    return BLOCK_COLORS[letter] || null;
-};
+import {getBlockColor} from '../services/blockColors';
 
 /* ============================================================
    MEMOIZED EXERCISE ROW COMPONENT
