@@ -5,7 +5,7 @@ import {supabase} from '../services/supabase';
 import {TESTS,assess,showAssessment,comparable} from '../services/sportAssessments';
 import {ClipboardList,Footprints,Bike,Waves,Dumbbell} from 'lucide-react';
 import './AthleteProfilePage.css';
-const enabled=import.meta.env.VITE_ATHLETE_PROFILE_ENABLED==='true';
+const enabled=import.meta.env.VITE_ATHLETE_PROFILE_ENABLED!=='false';
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
 const sports=[['running','Corrida',Footprints],['cycling','Ciclismo',Bike],['swimming','Natação',Waves],['weightlifting','Força',Dumbbell]];
 const dateFmt=d=>String(d).split('-').reverse().join('/');
@@ -49,6 +49,6 @@ function AssessmentForm({athleteId,ownId}){
 }
 export default function SportAssessmentsPage(){
  const {session,role}=useAuth(),{selectedStudentId}=useStudent();
- const ownId=session?.user?.id,athleteId=role==='professor'?selectedStudentId:ownId;
- return <div className="page-container jv-profile"><header><small className="jv-profile-kicker">JV PERFORMANCE / AVALIAÇÕES</small><h1>Avaliações esportivas</h1><p>{enabled?'Resultados e histórico por modalidade':'Demonstração: use dados fictícios. Os registros ficam apenas nesta tela e são descartados ao sair.'}</p></header>{athleteId?<AssessmentForm key={athleteId+':'+ownId} athleteId={athleteId} ownId={ownId}/>:<p>Selecione um atleta.</p>}</div>;
+ const [self,setSelf]=useState(false);const ownId=session?.user?.id,athleteId=role==='professor'&&!self?selectedStudentId:ownId;
+ return <div className="page-container jv-profile"><header><small className="jv-profile-kicker">JV PERFORMANCE / AVALIAÇÕES</small><h1>Avaliações esportivas</h1><p>{enabled?'Resultados e histórico por modalidade':'Demonstração: use dados fictícios. Os registros ficam apenas nesta tela e são descartados ao sair.'}</p></header>{role==='professor'&&<button type="button" className="btn" onClick={()=>setSelf(v=>!v)}>{self?'Ver aluno selecionado':'Minhas avaliações'}</button>}{athleteId?<AssessmentForm key={athleteId+':'+ownId} athleteId={athleteId} ownId={ownId}/>:<p>Selecione um atleta.</p>}</div>;
 }
