@@ -59,8 +59,9 @@ export const StudentProvider = ({ children }) => {
     const fetchStudents = async () => {
         try {
             setLoading(true);
-            let query=supabase.from('profiles').select('*').eq('role','aluno');
-            if(role==='aluno')query=query.eq('id',session.user.id);
+            let query=supabase.from('profiles').select('*');
+            if(role==='aluno')query=query.eq('id',session.user.id).eq('role','aluno');
+            else if(role==='professor')query=query.or('role.eq.aluno,id.eq.'+session.user.id);
             const {data,error}=await query.order('id',{ascending:false});
 
             if (error) throw error;
