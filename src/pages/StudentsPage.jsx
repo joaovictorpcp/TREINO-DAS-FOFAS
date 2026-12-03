@@ -4,7 +4,8 @@ import { Users, Trash2, Edit2, Calendar, Heart, X, Check } from 'lucide-react';
 
 const StudentsPage = () => {
     // Puxa os alunos reais do contexto
-    const { students, deleteStudent, updateStudent } = useStudent();
+    const { students:profiles, deleteStudent, updateStudent } = useStudent();
+    const students=(profiles||[]).filter(s=>s.role==='aluno');
 
     const [editingStudent, setEditingStudent] = useState(null);
     const [editName, setEditName] = useState('');
