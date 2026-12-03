@@ -90,7 +90,7 @@ function AthleteProfileForm({athleteId,ownId,athleteName}){
  <small>0 = sem fadiga ou dor; 10 = intensidade máxima percebida. Dor nova ou crescente, edema, falseio ou sintomas importantes requerem avaliação; o registro não determina liberação para treinar.</small>
  {editable&&<button className="btn btn-primary" disabled={saving||!dailyValid}>{saving?'Salvando...':ENABLED?'Salvar check-in':'Registrar demonstração'}</button>}</section>
  <section className="glass-panel jv-profile-section"><h2><CalendarDays size={18}/> Registros recentes</h2>{history.length?history.map(r=><div className="jv-profile-history" key={r.day}><strong>{r.day.split('-').reverse().join('/')}</strong><span>Sono {r.sleep_hours??'—'} h · Fadiga {r.fatigue??'—'} · Dor {r.discomfort??'—'} · FC {r.resting_hr??'—'}</span></div>):<p>Nenhum registro salvo.</p>}</section></form>}
- {ENABLED&&own&&access&&<AthleteConsent athleteId={athleteId}/>}
+ {ENABLED&&own&&access&&athleteName!=='Meu perfil'&&<AthleteConsent athleteId={athleteId}/>}
  {message&&<p role="status" className="jv-profile-info">{message}</p>}
  </div>;
 }
