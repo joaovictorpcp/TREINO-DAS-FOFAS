@@ -429,6 +429,7 @@ export const WorkoutProvider = ({ children }) => {
         query=query.eq('student_id',uid).eq('status','planned').eq('date',expectedPlanned.date);
         const revision=expectedPlanned.revision||'';
         query=revision?query.eq('meta->>prescriptionRevision',revision):query.is('meta->>prescriptionRevision',null);
+        if(expectedPlanned.snapshotCapturedAt)query=query.eq('prescription_snapshot->>capturedAt',expectedPlanned.snapshotCapturedAt);
       }
       const { data, error } = await query.select().maybeSingle();
       if(!error&&!data)throw new Error('O treino mudou, já foi concluído ou não está acessível. Confira o calendário antes de reenviar.');
@@ -463,10 +464,12 @@ export const WorkoutProvider = ({ children }) => {
     const allowed = ['date','duration_minutes','distance_km','session_rpe','main_set_description','drills_description','exercises','meta'];
     const payload = Object.fromEntries(allowed.filter(k=>Object.hasOwn(patch,k)).map(k=>[k,patch[k]]));
     try {
-      const {data,error} = await supabase.from('workouts').update(payload)
+      let query=supabase.from('workouts').update(payload)
         .eq('id',workout.id).eq('user_id',session.user.id)
         .eq('student_id',workout.studentId??workout.student_id)
-        .eq('status','planned').eq('date',workout.date).select().maybeSingle();
+        .eq('status','planned').eq('date',workout.date);
+      if(workout.prescription_snapshot?.capturedAt)query=query.eq('prescription_snapshot->>capturedAt',workout.prescription_snapshot.capturedAt);
+      const {data,error}=await query.select().maybeSingle();
       if(error)throw error;
       if(!data)return {ok:false,message:'A sessão mudou ou foi concluída. Atualize o calendário antes de tentar novamente.'};
       setWorkouts(prev=>prev.map(w=>w.id===data.id?{...data,studentId:data.student_id}:w));
