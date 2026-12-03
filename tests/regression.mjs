@@ -12,6 +12,8 @@ import {ownedPlanned,writeDraft,readDraft,matchesRevision,prescriptionRevisionOf
 import {referencesFor,targetFor} from '../src/services/prescriptionTargets.js';
 import {activityFields} from '../src/services/activityImport.js';
 import {defaultSteps,encodeFitWorkout} from '../src/services/workoutExport.js';
+import {BLOCK_COLORS,getBlockColor} from '../src/services/blockColors.js';
+import {athleteName,selectedAthleteLabel,ownsAthlete,toggleChoice} from '../src/services/athleteIdentity.js';
 export function runRegression(){
  const passed=[];const check=(name,ok)=>{if(!ok)throw Error(name);passed.push(name);};
  const close=(a,b)=>Math.abs(a-b)<1e-8;
@@ -92,6 +94,16 @@ export function runRegression(){
  check('stored FTP profile and assessment references',savedRefs.length===2&&Number(savedRefs[0].reference)===210&&Number(savedRefs[1].reference)===209);
  check('stored FTP target calculation',targetFor({sport:'cycling',method:'ftp',reference:savedRefs[0].reference,low:56,high:75,source:'profile'}).low===118);
  check('absent parameters not invented',referencesFor(null,[],'cycling','ftp').length===0);
+ check('all 26 letters have unique colors',Object.keys(BLOCK_COLORS).length===26&&new Set(Object.values(BLOCK_COLORS)).size===26);
+ check('block color stable within block',getBlockColor('E1')===getBlockColor('e2')&&getBlockColor('E1')!==getBlockColor('F1'));
+ check('invalid block safe',getBlockColor(null)===null&&getBlockColor(42)===null);
+ check('athlete name falls back to full_name',athleteName({name:'',full_name:'Atleta Teste'})==='Atleta Teste');
+ check('selected athlete identity',selectedAthleteLabel([{id:'a',full_name:'Atleta Teste'}],'a','t')==='Atleta Teste');
+ check('selected own planning',selectedAthleteLabel([],'t','t')==='Meu planejamento pessoal');
+ check('loading selection not empty',selectedAthleteLabel([],'a','t',true)==='Carregando atleta…');
+ check('own only authorization',ownsAthlete('a','a')&&!ownsAthlete('a','b')&&!ownsAthlete(null,null));
+ check('toggle sport on and off',toggleChoice(toggleChoice([],'Corrida'),'Corrida').length===0);
+ check('toggle retains other choices',toggleChoice(['Seg'],'Qua').join(',')==='Seg,Qua');
  return passed;
 }
 const results=runRegression();
