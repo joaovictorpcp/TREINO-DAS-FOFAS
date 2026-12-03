@@ -5,6 +5,8 @@ import { useWorkout } from '../context/WorkoutContext';
 import { useNavigate } from 'react-router-dom';
 import { LogOut, Trophy, Rocket, Bike, Footprints, Waves, Clock3, ChevronRight } from 'lucide-react';
 import styles from './Dashboard.module.css';
+import {getBlockColor} from '../services/blockColors';
+import {athleteName} from '../services/athleteIdentity';
 import {draftKeyFor,ownedPlanned,readDraft,draftHasChanges} from '../services/workoutDrafts';
 
 const StudentArea = () => {
@@ -12,7 +14,7 @@ const StudentArea = () => {
     const { students } = useStudent();
     const context = useWorkout();
     const navigate = useNavigate();
-    const workouts = useMemo(() => Array.isArray(context.workouts) ? context.workouts : [], [context.workouts]);
+    const workouts = useMemo(() => Array.isArray(context.workouts) ? context.workouts.filter(w=>w&&typeof w==='object').map(w=>({...w,status:typeof w.status==='string'?w.status:'',exercises:Array.isArray(w.exercises)?w.exercises.filter(e=>e&&typeof e==='object'):[]})) : [], [context.workouts]);
 
     const activeId = session?.user?.id;
     // Only show drafts for the authenticated owner and a known workout.
@@ -21,6 +23,7 @@ const StudentArea = () => {
         try{const draft=readDraft(localStorage,draftKeyFor(activeId,w.id));return draftHasChanges(draft,w)?[{...w,localPending:!!draft.pendingSync}]:[];}
         catch{return [{...w,localPending:false}];}
     }).sort((a,b)=>new Date(b.date)-new Date(a.date));
+    const hasDraft=w=>resumable.some(r=>r.id===w.id);
     const completedPending=workouts.filter(w=>{
         if(!activeId||(w.studentId??w.student_id)!==activeId||w.status!=='completed')return false;
         try{return !!readDraft(localStorage,draftKeyFor(activeId,w.id))?.pendingSync;}catch{return false;}
@@ -39,7 +42,7 @@ const StudentArea = () => {
 
     // Format name to show only first two names (João Victor)
     const displayName = useMemo(() => {
-        const rawName = currentStudent?.name || currentStudent?.full_name;
+        const rawName = athleteName(currentStudent,'Aluno');
         if (!rawName || rawName === 'null' || rawName === 'undefined') return 'Aluno';
 
         const parts = rawName.trim().split(/\s+/);
@@ -48,7 +51,7 @@ const StudentArea = () => {
     }, [currentStudent]);
 
     const handleLogout = async () => {
-        await signOut();
+        const {error}=await signOut();if(error){alert('Não foi possível sair. Tente novamente.');return;}
         navigate('/');
     };
 
@@ -218,7 +221,7 @@ const StudentArea = () => {
                                     {workout.activity_type === 'swimming' && 'Natação'}
                                 </>
                             ) : (
-                                workout.exercises && workout.exercises.some(e => (e.muscleGroup || '').includes('Legs')) ? 'Inferiores' : (workout.exercises && workout.exercises.some(e => (e.muscleGroup || '').includes('Chest')) ? 'Peitoral' : 'Geral')
+                                workout.exercises && workout.exercises.some(e => String(e.muscleGroup || '').includes('Legs')) ? 'Inferiores' : (workout.exercises && workout.exercises.some(e => String(e.muscleGroup || '').includes('Chest')) ? 'Peitoral' : 'Geral')
                             )}
                         </span>
                     </div>
@@ -246,13 +249,12 @@ const StudentArea = () => {
                             const nextIsSame = idx < workout.exercises.length - 1 && workout.exercises[idx + 1].supersetId === ex.supersetId;
 
                             // Cor do bloco baseada na primeira letra
-                            const blockLetter = (ex.block || '').charAt(0).toUpperCase();
-                            const blockColors = { A: '#CCFF00', B: '#00B0FF', C: '#FFC400', D: '#FF3D00' };
-                            const blockColor = blockColors[blockLetter] || 'var(--border-subtle)';
+                            const blockLetter = String(ex.block || '').charAt(0).toUpperCase();
+                            const blockColor = getBlockColor(blockLetter) || '#A1A1AA';
                             const hasBlock = !!ex.block;
 
                             // Separador de bloco — mostra quando o bloco muda
-                            const prevBlock = idx > 0 ? (workout.exercises[idx - 1].block || '').charAt(0) : '';
+                            const prevBlock = idx > 0 ? String(workout.exercises[idx - 1].block || '').charAt(0).toUpperCase() : '';
                             const currentBlock = blockLetter;
                             const showBlockDivider = hasBlock && idx > 0 && currentBlock !== prevBlock && prevBlock !== '';
 
@@ -397,7 +399,7 @@ const StudentArea = () => {
                                     border: '1px solid rgba(234, 179, 8, 0.3)'
                                 }}>
                                     <Trophy size={12} />
-                                    #{rankingData.rank}
+                                    {rankingData.score} concluídos
                                 </div>
                             )}
                         </div>
@@ -498,7 +500,7 @@ const StudentArea = () => {
 
                 {/* 2. HERO SECTION */}
                 <div style={{ marginBottom: '2rem' }}>
-                    {heroContent.type === 'today' ? (
+                    {context.loading ? <p role="status">Carregando seus treinos...</p> : context.error ? <p role="alert">Não foi possível consultar os treinos. Recarregue a página.</p> : heroContent.type === 'today' ? (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                             <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '4px' }}>
                                 HOJE • {heroContent.items.length} SESSÕES
