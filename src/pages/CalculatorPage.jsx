@@ -3,6 +3,8 @@ import {useAuth} from '../context/AuthContext';
 import {useStudent} from '../context/StudentContext';
 import {Footprints,HeartPulse,Bike,Waves} from 'lucide-react';
 import {runningConversion,decimal,normalizeSex,formatPace,hrrBands,cyclingPowerBands,cssFromTests,ageAt,latestWeight,ftpReference,compareFtp,powerStress,banisterTrimp} from '../services/enduranceCalculators';
+import {usePrescriptionReferences} from '../components/PrescriptionAssistant';
+import {referencesFor} from '../services/prescriptionTargets';
 import './AthleteProfilePage.css';
 
 const fmt=(n,d=1)=>n==null?'—':Number(n).toLocaleString('pt-BR',{maximumFractionDigits:d});
@@ -10,7 +12,8 @@ const elapsed=n=>n==null?'—':Math.floor(Math.round(n)/3600)+'h '+String(Math.f
 function Field({label,value,onChange,type='text',placeholder}){return <label>{label}<input className="input" type="text" inputMode={type==='number'?'decimal':undefined} value={value??''} onChange={e=>onChange(e.target.value)} placeholder={placeholder}/></label>;}
 function Output({label,value}){return <div style={{background:'var(--bg-primary)',border:'1px solid var(--border-subtle)',borderRadius:10,padding:12,display:'grid',gap:5}}><small>{label}</small><strong style={{fontSize:'1.1rem',fontVariantNumeric:'tabular-nums'}}>{value}</strong></div>;}
 function Bands({rows,unit}){return rows.length?<div style={{display:'grid',gap:7}}>{rows.map((r,i)=><div key={r.label} style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10,borderBottom:'1px solid var(--border-subtle)',padding:'8px 0'}}><span><small style={{color:'var(--accent-primary)'}}>0{i+1}</small> · {r.label}{r.percent&&<small> ({r.percent})</small>}</span><strong>{r.low}–{r.high} {unit}</strong></div>)}</div>:<p>Informe parâmetros válidos para calcular.</p>;}
-function CalculatorForm({athlete}){
+function CalculatorForm({athlete,athleteId}){
+ const refs=usePrescriptionReferences(athleteId);
  const [pace,setPace]=useState(''),[speed,setSpeed]=useState(''),[km,setKm]=useState('21.0975'),[time,setTime]=useState('');
  const [runInput,setRunInput]=useState('pace');
  const [section,setSection]=useState('running');
@@ -31,6 +34,8 @@ function CalculatorForm({athlete}){
  const stress=powerStress(bikeMinutes,np,stressFtp||ftp),trimp=banisterTrimp(hrMinutes,avgHr,trimpRest||rest,trimpMax||(sport==='running'?runMax:bikeMax),sex);
  const css=cssFromTests(t400,t200);
  const max=sport==='running'?runMax:bikeMax;
+ const knownFtp=referencesFor(refs.profile,refs.rows,'cycling','ftp');
+ const knownHr=referencesFor(refs.profile,refs.rows,sport,'hrr');
  return <div className="page-container jv-profile jv-calculator">
  <header><small className="jv-profile-kicker">JV PERFORMANCE / FERRAMENTAS</small><h1>Calculadoras esportivas</h1><p>Conversões e referências individuais. Os resultados não são salvos e não alteram a prescrição.</p></header>
  <nav className="jv-calculator-tabs" aria-label="Tipos de calculadora">{[['running','Corrida',Footprints],['cycling','Potência',Bike],['hr','FC',HeartPulse],['swimming','Natação',Waves],['load','Carga',Bike]].map(([id,label,Icon])=><button key={id} type="button" className="btn" aria-pressed={section===id} onClick={()=>setSection(id)}><Icon size={16} aria-hidden="true"/>{label}</button>)}</nav>
@@ -47,9 +52,9 @@ function CalculatorForm({athlete}){
  <h2><HeartPulse size={19}/> Frequência cardíaca — reserva (Karvonen)</h2>
  <div className="jv-profile-choices">{[['running','Corrida'],['cycling','Ciclismo']].map(([v,label])=><button key={v} type="button" className="btn" aria-pressed={sport===v} onClick={()=>setSport(v)}>{label}</button>)}</div>
  <div className="jv-profile-grid"><Field label="FC de repouso (bpm)" value={rest} onChange={setRest} type="number"/><Field label="FC máxima medida nesta modalidade" value={max} onChange={sport==='running'?setRunMax:setBikeMax} type="number"/></div>
- <Bands rows={hrrBands(rest,max)} unit="bpm"/>
+ {knownHr.length>0&&<label>Usar referência cadastrada<select className="input" value="" onChange={e=>{const o=e.target.value!==''?knownHr[Number(e.target.value)]:null;if(o){setRest(o.rest);(sport==='running'?setRunMax:setBikeMax)(o.reference);}}}><option value="">Selecionar FC de referência</option>{knownHr.map((o,i)=><option key={i} value={i}>{o.reference} bpm · {o.date||'sem data'}</option>)}</select></label>}<Bands rows={hrrBands(rest,max)} unit="bpm"/>
  <small>FC alvo = FC repouso + fração × (FC máxima − FC repouso). Classificação de intensidade relativa ACSM, não zonas de limiar ventilatório ou lactato. Não é necessário realizar teste máximo para usar o site. <a href="https://doi.org/10.1249/MSS.0000000000003795" target="_blank" rel="noreferrer">Referência ACSM/ESSA</a>.</small></section>
- <section hidden={section!=='cycling'} className="glass-panel jv-profile-section"><h2><Bike size={19}/> Ciclismo — potência</h2><Field label="FTP conhecido (watts)" value={ftp} onChange={setFtp} type="number"/><Bands rows={cyclingPowerBands(ftp)} unit="W"/>
+ <section hidden={section!=='cycling'} className="glass-panel jv-profile-section"><h2><Bike size={19}/> Ciclismo — potência</h2><Field label="FTP conhecido (watts)" value={ftp} onChange={setFtp} type="number"/>{knownFtp.length>0&&<label>Usar FTP registrado<select className="input" value="" onChange={e=>{if(e.target.value!==''){const o=knownFtp[Number(e.target.value)];if(o)setFtp(o.reference);}}}><option value="">Selecionar avaliação / perfil</option>{knownFtp.map((o,i)=><option key={i} value={i}>{o.label} · {o.reference} W · {o.date||'sem data'}</option>)}</select></label>}<Bands rows={cyclingPowerBands(ftp)} unit="W"/>
  <div style={{borderTop:'1px solid var(--border-subtle)',paddingTop:14,display:'grid',gap:12}}>
  <h2>Potência relativa (W/kg)</h2>
  <p>{athlete?.name||'Atleta selecionado'} · {age===null?'Idade não cadastrada':age+' anos'} · {sex==='male'?'Masculino':sex==='female'?'Feminino':'Sexo não informado'}</p>
@@ -66,4 +71,4 @@ function CalculatorForm({athlete}){
  </div>;
 }
 
-export default function CalculatorPage(){const {role,session}=useAuth(),{students,selectedStudentId}=useStudent();const athleteId=role==='aluno'?session?.user?.id:selectedStudentId;const athlete=(Array.isArray(students)?students:[]).find(s=>s?.id===athleteId);return <CalculatorForm key={(session?.user?.id||'')+':'+(athleteId||'manual')} athlete={athlete}/>;}
+export default function CalculatorPage(){const {role,session}=useAuth(),{students,selectedStudentId}=useStudent();const athleteId=role==='aluno'?session?.user?.id:selectedStudentId;const athlete=(Array.isArray(students)?students:[]).find(s=>s?.id===athleteId);return <CalculatorForm key={(session?.user?.id||'')+':'+(athleteId||'manual')} athlete={athlete} athleteId={athleteId}/>;}
