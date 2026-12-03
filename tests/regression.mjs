@@ -8,7 +8,8 @@ import {reportRange,buildReport} from '../src/services/athleteReports.js';
 import {sessionLoad} from '../src/services/trainingLoad.js';
 import {getStoredPrescription,getEndurancePrescription} from '../src/services/endurancePrescription.js';
 import {halfMarathonTemplate,summarizeWeek,volumeFor} from '../src/services/periodization.js';
-import {ownedPlanned,writeDraft,readDraft,matchesRevision} from '../src/services/workoutDrafts.js';
+import {ownedPlanned,writeDraft,readDraft,matchesRevision,prescriptionRevisionOf} from '../src/services/workoutDrafts.js';
+import {referencesFor,targetFor} from '../src/services/prescriptionTargets.js';
 import {activityFields} from '../src/services/activityImport.js';
 import {defaultSteps,encodeFitWorkout} from '../src/services/workoutExport.js';
 export function runRegression(){
@@ -83,6 +84,14 @@ export function runRegression(){
  check('no invented historical plan',getStoredPrescription({...preserved,prescription_snapshot:null})===null&&volumeFor({...preserved,prescription_snapshot:null}).value===null);
  check('strength historical snapshot',volumeFor({activity_type:'weightlifting',status:'completed',prescription_snapshot:{exercises:[]}}).value===1);
  check('strength unknown historical target',volumeFor({activity_type:'weightlifting',status:'completed',prescription_snapshot:null,meta:{mesocycle:'old'}}).value===null);
+ const revised={...w,meta:{prescriptionRevision:'old'},prescription_snapshot:{capturedAt:'2026-12-03T12:00:00+00:00',duration:50}};
+ check('database prescription revision takes priority',prescriptionRevisionOf(revised)==='2026-12-03T12:00:00+00:00');
+ check('old draft cannot match revised snapshot',!matchesRevision({prescriptionRevision:'old'},revised));
+ check('matching current snapshot draft',matchesRevision({prescriptionRevision:prescriptionRevisionOf(revised)},revised));
+ const savedRefs=referencesFor({bikeFtp:'210',assessmentDate:'2026-11-29'},[{day:'2026-11-30',test_type:'ftp20',inputs:{watts:'220',kg:'76'}}],'cycling','ftp');
+ check('stored FTP profile and assessment references',savedRefs.length===2&&Number(savedRefs[0].reference)===210&&Number(savedRefs[1].reference)===209);
+ check('stored FTP target calculation',targetFor({sport:'cycling',method:'ftp',reference:savedRefs[0].reference,low:56,high:75,source:'profile'}).low===118);
+ check('absent parameters not invented',referencesFor(null,[],'cycling','ftp').length===0);
  return passed;
 }
 const results=runRegression();
