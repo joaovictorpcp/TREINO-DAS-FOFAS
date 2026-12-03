@@ -11,11 +11,11 @@ export function usePrescriptionReferences(athleteId){
  const key=uid+':'+athleteId;
  const [state,setState]=useState({key:'',profile:null,rows:[],recovery:null,status:'manual'});
  useEffect(()=>{let live=true;
- if(!enabled||!athleteId||!uid||role!=='professor'){setState({key,profile:null,rows:[],recovery:null,status:'manual'});return;}
+ if(!enabled||!athleteId||!uid||(!['professor','aluno'].includes(role))||(role==='aluno'&&athleteId!==uid)){setState({key,profile:null,rows:[],recovery:null,status:'manual'});return;}
  setState({key,profile:null,rows:[],recovery:null,status:'loading'});
  (async()=>{try{
- const grant=await supabase.from('jv_athlete_access').select('athlete_id').eq('athlete_id',athleteId).eq('coach_id',uid).maybeSingle();
- if(grant.error||!grant.data)throw Error('Sem autorização');
+ if(athleteId!==uid){const grant=await supabase.from('jv_athlete_access').select('athlete_id').eq('athlete_id',athleteId).eq('coach_id',uid).maybeSingle();
+ if(grant.error||!grant.data)throw Error('Sem autorização');}
  const today=dayKey(new Date());
  const [p,a,h]=await Promise.all([supabase.from('jv_athlete_profile').select('training_profile').eq('athlete_id',athleteId).maybeSingle(),supabase.from('jv_sport_assessments').select('day,test_type,inputs').eq('athlete_id',athleteId).lte('day',today).order('day',{ascending:false}).limit(100),supabase.from('jv_recovery_daily').select('day,sleep_hours,fatigue,discomfort,resting_hr').eq('athlete_id',athleteId).gte('day',shiftDay(today,-6)).lte('day',today).order('day',{ascending:false}).limit(7)]);
  if(p.error||a.error||h.error)throw Error('Dados indisponíveis');
