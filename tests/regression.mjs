@@ -6,7 +6,8 @@ import {hybridHistory,hybridDecision} from '../src/services/hybridProgression.js
 import {recoverySummary} from '../src/services/recoveryContext.js';
 import {reportRange,buildReport} from '../src/services/athleteReports.js';
 import {sessionLoad} from '../src/services/trainingLoad.js';
-import {halfMarathonTemplate,summarizeWeek} from '../src/services/periodization.js';
+import {getStoredPrescription,getEndurancePrescription} from '../src/services/endurancePrescription.js';
+import {halfMarathonTemplate,summarizeWeek,volumeFor} from '../src/services/periodization.js';
 import {ownedPlanned,writeDraft,readDraft,matchesRevision} from '../src/services/workoutDrafts.js';
 import {activityFields} from '../src/services/activityImport.js';
 import {defaultSteps,encodeFitWorkout} from '../src/services/workoutExport.js';
@@ -76,6 +77,12 @@ export function runRegression(){
  check('FIT structured steps',steps.length===3);
  const bytes=encodeFitWorkout(w,steps,now);
  check('FIT header',String.fromCharCode(...bytes.slice(8,12))==='.FIT');
+ const preserved={...w,date:'2026-11-28',status:'completed',duration_minutes:55,session_rpe:5,prescription_snapshot:{duration:50,effort:3},meta:{prescription:{duration:999,effort:9}}};
+ check('server snapshot preferred',getEndurancePrescription(preserved).duration===50);
+ check('planned and actual volume separate',volumeFor(preserved).value===50&&volumeFor(preserved,true).value===55);
+ check('no invented historical plan',getStoredPrescription({...preserved,prescription_snapshot:null})===null&&volumeFor({...preserved,prescription_snapshot:null}).value===null);
+ check('strength historical snapshot',volumeFor({activity_type:'weightlifting',status:'completed',prescription_snapshot:{exercises:[]}}).value===1);
+ check('strength unknown historical target',volumeFor({activity_type:'weightlifting',status:'completed',prescription_snapshot:null,meta:{mesocycle:'old'}}).value===null);
  return passed;
 }
 const results=runRegression();
