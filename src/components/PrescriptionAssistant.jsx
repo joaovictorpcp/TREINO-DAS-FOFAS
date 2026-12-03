@@ -5,7 +5,7 @@ import {methods,limits,defaultPercent,targetFor,targetLabel,referencesFor,recent
 import {resolveVolume} from '../services/structuredWorkout';
 import {recoverySummary} from '../services/recoveryContext';
 import {dayKey,shiftDay} from '../services/periodization';
-const enabled=import.meta.env.VITE_ATHLETE_PROFILE_ENABLED==='true';
+const enabled=import.meta.env.VITE_ATHLETE_PROFILE_ENABLED!=='false';
 export function usePrescriptionReferences(athleteId){
  const {session,role}=useAuth(),uid=session?.user?.id;
  const key=uid+':'+athleteId;
