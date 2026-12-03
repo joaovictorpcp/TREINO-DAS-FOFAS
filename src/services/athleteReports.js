@@ -1,4 +1,5 @@
 import {completed,workoutDay,sessionLoad,modality,MODALITIES} from './trainingLoad.js';
+import {getStoredPrescription} from './endurancePrescription.js';
 import {powerStress} from './enduranceCalculators.js';
 import {volumeFor,dayKey,shiftDay} from './periodization.js';
 const num=v=>v!=null&&String(v).trim()!==''&&Number.isFinite(Number(v))?Number(v):null;
@@ -11,7 +12,7 @@ export function reportRange(start,end,today=dayKey(new Date())){
  if(days>366)return null;
  return {start,end,days,previousStart:shiftDay(start,-days),previousEnd:shiftDay(start,-1)};
 }
-function planned(w){return w.status==='planned'||Boolean(w.meta?.programId||w.meta?.prescription);}
+function planned(w){return w.status==='planned'||Boolean(getStoredPrescription(w)||(!Object.hasOwn(w,'prescription_snapshot')&&w.meta?.programId));}
 function summarize(rows,start,end,today){
  const all=rows.filter(w=>{const d=workoutDay(w);return d&&d>=start&&d<=end;});
  const done=all.filter(completed);
