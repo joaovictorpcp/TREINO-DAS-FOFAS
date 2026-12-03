@@ -14,3 +14,8 @@
 .jv-calculator-tabs .btn{flex:0 1 auto}
 .jv-calculator-tabs .btn[aria-pressed=true]{background:rgba(212,255,0,.09);color:var(--accent-primary);border-color:var(--border-active)}
 @media(max-width:768px){.jv-profile-tabs button,.jv-profile-choices button,.jv-calculator-tabs .btn{min-height:44px}.jv-calculator-tabs .btn{flex:1 0 auto}.jv-profile-grid{gap:10px}.jv-profile .input{font-size:16px}}
+
+/* Override the global neutral button rule (higher specificity); selected controls are visibly selected. */
+.jv-profile .jv-profile-choices .btn[aria-pressed="true"]:not(:disabled),.jv-profile .jv-profile-tabs .btn[aria-pressed="true"]{background:var(--accent-primary);color:#151515;border-color:var(--accent-primary);font-weight:700}
+.jv-profile .jv-profile-choices .btn[aria-pressed="true"]:disabled{border-color:var(--accent-primary);color:var(--accent-primary);opacity:.85}
+.jv-profile .jv-profile-choices .btn:enabled{cursor:pointer;touch-action:manipulation}
