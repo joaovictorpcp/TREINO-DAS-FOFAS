@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowLeft, ChevronRight, CheckCircle2, Circle, Clock3, Dumbbell, Save } from 'lucide-react';
 import './StudentWorkoutExecution.css';
+import {getBlockColor} from '../../services/blockColors';
 
 const shown = value => value === '' || value == null ? '—' : String(value);
 const hasValue = value => value !== '' && value != null;
@@ -14,7 +15,7 @@ export default function StudentWorkoutExecution({
 }) {
     const confirmedCount = groups.filter(isConfirmed).length;
     const percent = groups.length ? Math.round(confirmedCount / groups.length * 100) : 0;
-    const original = ({ex, index}) => prescribed.find(p => p.id != null && p.id === ex.id) || prescribed[index] || ex;
+    const original = ({ex, index}) => (Array.isArray(prescribed)?prescribed:[]).find(p => p?.id != null && p.id === ex.id) || prescribed?.[index] || ex;
     const canConfirm = currentGroup && currentGroup.items.every(({ex}) =>
         valid(ex.sets, 1, 100) && Number.isInteger(number(ex.sets)) &&
         String(ex.reps ?? '').trim().length > 0 &&
@@ -69,8 +70,8 @@ export default function StudentWorkoutExecution({
             <section className="jv-execution-list" aria-label="Treino completo">
                 {groups.map(group => {
                     const complete = isConfirmed(group);
-                    return <button key={group.key} type="button" className="jv-execution-block" onClick={() => onOpen(group.key)} disabled={saving}>
-                        <div className="jv-execution-block-head"><span className="jv-execution-block-label"><Dumbbell size={17}/> {group.label}</span>
+                    return <button key={group.key} type="button" className="jv-execution-block" style={{borderLeft:'4px solid '+(getBlockColor(group.items[0]?.ex?.block)||'var(--border-subtle)')}} onClick={() => onOpen(group.key)} disabled={saving}>
+                        <div className="jv-execution-block-head"><span className="jv-execution-block-label" style={{color:getBlockColor(group.items[0]?.ex?.block)||'var(--text-primary)'}}><Dumbbell size={17}/> {group.label}</span>
                             <span className={complete ? 'jv-execution-done' : 'jv-execution-pending'}>{complete ? <CheckCircle2 size={15}/> : <Circle size={15}/>} {complete ? 'Confirmado' : 'Pendente'}</span></div>
                         {group.items.map(item => {
                             const {ex,index} = item;
