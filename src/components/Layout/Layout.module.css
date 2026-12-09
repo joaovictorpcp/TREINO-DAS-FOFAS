@@ -74,3 +74,15 @@
  .mobileNavItem{min-height:50px;gap:4px}
 }
 @media(min-width:769px) and (max-width:980px){.header:not(.publicHeader){width:184px;flex-basis:184px;padding-inline:8px}.navLink{font-size:.77rem;gap:7px}}
+
+/* Workout editors must never be covered by fixed navigation in mobile browsers.
+   In-flow footer also works when iOS Safari/in-app browsers resize their visual viewport. */
+@media(max-width:768px){
+ .editorLayout{min-height:100vh;min-height:100dvh}
+ .editorLayout .header{position:static;flex-shrink:0}
+ .editorLayout .main.withNav{padding-bottom:0}
+ .editorLayout .mobileNav{position:static;inset:auto;flex-shrink:0;width:100%;z-index:auto}
+ .editorLayout .menuBackdrop{padding:12px 12px calc(12px + env(safe-area-inset-bottom,0px))}
+ .editorLayout .main :global(input:not([type="checkbox"]):not([type="radio"])),
+ .editorLayout .main :global(select),.editorLayout .main :global(textarea){font-size:16px;scroll-margin-block:12px}
+}
