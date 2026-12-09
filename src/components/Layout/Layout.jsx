@@ -49,6 +49,8 @@ const Layout = ({ children }) => {
     const contextLabel=coach?selectedAthleteLabel(students,selectedStudentId,session?.user?.id,athletesLoading):'Área do aluno';
     const home = visible ? (coach ? (selectedStudentId?'/dashboard':'/gateway') : '/area-do-aluno') : (session ? '/gateway' : '/');
     const isWorkoutRoute = location.pathname.startsWith('/edit/') || location.pathname === '/workouts';
+    // Keep mobile navigation in the document flow on workout forms, not over input fields.
+    const editorRoute = location.pathname.startsWith('/edit/') || ['/create','/mesocycle-builder'].includes(location.pathname);
     const extraActive = links.slice(4).some(item => location.pathname === item.to);
     useEffect(() => { setMenuOpen(false); }, [location.pathname, visible]);
     useEffect(() => {
@@ -85,7 +87,7 @@ const Layout = ({ children }) => {
             <span>{mobile ? (item.short || item.label) : item.label}</span>
         </NavLink>;
     };
-    return <div className={styles.container}>
+    return <div className={clsx(styles.container, editorRoute && styles.editorLayout)}>
         <aside className={clsx(styles.header, !visible && styles.publicHeader)}>
             <div className={styles.logoAndNav}>
                 <NavLink to={home} className={styles.logo} aria-label="João Victor Personal Trainer — início">
