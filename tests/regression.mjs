@@ -14,6 +14,7 @@ import {activityFields} from '../src/services/activityImport.js';
 import {defaultSteps,encodeFitWorkout} from '../src/services/workoutExport.js';
 import {BLOCK_COLORS,getBlockColor} from '../src/services/blockColors.js';
 import {athleteName,selectedAthleteLabel,ownsAthlete,toggleChoice} from '../src/services/athleteIdentity.js';
+import {exerciseDemoKey,youtubeId,embedUrl,watchUrl} from '../src/services/exerciseDemos.js';
 export function runRegression(){
  const passed=[];const check=(name,ok)=>{if(!ok)throw Error(name);passed.push(name);};
  const close=(a,b)=>Math.abs(a-b)<1e-8;
@@ -104,6 +105,16 @@ export function runRegression(){
  check('own only authorization',ownsAthlete('a','a')&&!ownsAthlete('a','b')&&!ownsAthlete(null,null));
  check('toggle sport on and off',toggleChoice(toggleChoice([],'Corrida'),'Corrida').length===0);
  check('toggle retains other choices',toggleChoice(['Seg'],'Qua').join(',')==='Seg,Qua');
+ check('exercise demo normalizes accents and spacing',exerciseDemoKey('  Elevação   Pélvica ')===exerciseDemoKey('elevacao pelvica'));
+ check('exercise demo variants kept separate',exerciseDemoKey('Supino reto halter')!==exerciseDemoKey('Supino reto barra'));
+ check('exercise demo oversized key rejected',exerciseDemoKey('a'.repeat(181))==='');
+ check('YouTube standard link',youtubeId('https://www.youtube.com/watch?v=abcDEF_1234')==='abcDEF_1234');
+ check('YouTube Shorts link',youtubeId('https://youtube.com/shorts/abcDEF_1234')==='abcDEF_1234');
+ check('YouTube short share link',youtubeId('https://youtu.be/abcDEF_1234?t=3')==='abcDEF_1234');
+ check('YouTube invalid domain denied',youtubeId('https://youtube.com.attacker.invalid/watch?v=abcDEF_1234')===null);
+ check('YouTube protocol/userinfo denied',youtubeId('javascript:alert(1)')===null&&youtubeId('http://youtu.be/abcDEF_1234')===null&&youtubeId('https://x@yout u.be/abcDEF_1234')===null&&youtubeId('https://x@youtu.be/abcDEF_1234')===null);
+ check('YouTube invalid identifier denied',youtubeId('https://youtu.be/abc')===null&&embedUrl('abc/../def')===null&&watchUrl(null)===null);
+ check('YouTube embed restricted to canonical host',embedUrl('abcDEF_1234')==='https://www.youtube-nocookie.com/embed/abcDEF_1234?playsinline=1&rel=0');
  return passed;
 }
 const results=runRegression();
