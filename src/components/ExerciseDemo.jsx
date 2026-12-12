@@ -22,13 +22,13 @@ export default function ExerciseDemo({name,coachId,onSaved}){
 
 function Clip({media,onRetry}){
  const [failed,setFailed]=useState(false);
- const [frame,setFrame]=useState(0);
+ const [frame,setFrame]=useState(0),[frameFailed,setFrameFailed]=useState(false);
  const clip=validMediaUrl(media?.clip,media?.id);
  const frames=(media?.frames||[]).map(x=>validMediaUrl(x,media?.id)).filter(Boolean);
- useEffect(()=>{setFailed(false);setFrame(0);},[media]);
+ useEffect(()=>{setFailed(false);setFrameFailed(false);setFrame(0);},[media]);
  return <section className="jv-demo-clip">
-  {clip&&!failed?<video src={clip} autoPlay muted loop playsInline controls preload="metadata" onError={()=>setFailed(true)} aria-label="Animação 3D do exercício"/>:frames.length&&!failed?<><img src={frames[frame%frames.length]} alt={'Posição '+(frame+1)+' do exercício'} onError={()=>setFailed(true)}/><div className="jv-demo-frame-controls"><button type="button" className="btn" onClick={()=>setFrame(i=>(i+frames.length-1)%frames.length)}>Anterior</button><span>{frame+1}/{frames.length}</span><button type="button" className="btn" onClick={()=>setFrame(i=>(i+1)%frames.length)}>Próxima</button></div></>:<p role="status">Não foi possível reproduzir a animação.</p>}
-  {failed&&<button type="button" className="btn" onClick={onRetry}>Atualizar mídia</button>}
+  {clip&&!failed?<video src={clip} autoPlay muted loop playsInline controls preload="metadata" onError={()=>setFailed(true)} aria-label="Animação 3D do exercício"/>:frames.length&&!frameFailed?<><img src={frames[frame%frames.length]} alt={'Posição '+(frame+1)+' do exercício'} onError={()=>setFrameFailed(true)}/><div className="jv-demo-frame-controls"><button type="button" className="btn" onClick={()=>setFrame(i=>(i+frames.length-1)%frames.length)}>Anterior</button><span>{frame+1}/{frames.length}</span><button type="button" className="btn" onClick={()=>setFrame(i=>(i+1)%frames.length)}>Próxima</button></div></>:<p role="status">Não foi possível reproduzir a animação.</p>}
+  {(failed||frameFailed)&&<button type="button" className="btn" onClick={onRetry}>Atualizar mídia</button>}
   <small className="jv-demo-credit"><a href={crossfitPage(media.id)} target="_blank" rel="noopener noreferrer">CrossFitOS</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a><br/>{media.credit}</small>
  </section>;
 }
@@ -67,12 +67,12 @@ function DemoDialog({name,owner,exerciseKey,editable,close,onSaved}){
   if(busy||query.trim().length<2)return;
   searchAbort.current?.abort();const c=new AbortController();searchAbort.current=c;
   setBusy(true);setError('');setItems([]);setSearched(false);
-  try{const data=await libraryRequest({action:'search',query:query.trim()},c.signal);if(!c.signal.aborted&&alive.current){setItems((data.items||[]).filter(x=>validCrossfitId(x.id)&&typeof x.name==='string'));setSearched(true);setStatus(true);}}
+  try{const data=await libraryRequest({action:'search',query:suggestedQuery(query).trim()},c.signal);if(!c.signal.aborted&&alive.current){setItems((data.items||[]).filter(x=>validCrossfitId(x.id)&&typeof x.name==='string'));setSearched(true);setStatus(true);}}
   catch(e){if(!c.signal.aborted&&alive.current)setError(e.message||'Busca indisponível.');}
   finally{if(!c.signal.aborted&&alive.current)setBusy(false);}
  }
  function choose(item){setSelected(item);setConfirmed(false);setError('');loadMedia(item.id,true);}
- function switchSource(next){mediaAbort.current?.abort();setSource(next);setError('');setMedia(null);setMediaBusy(false);setMediaError('');setPlay(false);}
+ function switchSource(next){searchAbort.current?.abort();setBusy(false);mediaAbort.current?.abort();setSource(next);setError('');setMedia(null);setMediaBusy(false);setMediaError('');setPlay(false);}
  async function save(e){
   e.preventDefault();e.stopPropagation();if(!editable||saving||loading)return;
   const id=youtubeId(url);
