@@ -5,6 +5,7 @@ import { useWorkout } from '../context/WorkoutContext';
 import { useNavigate } from 'react-router-dom';
 import { LogOut, Trophy, Rocket, Bike, Footprints, Waves, Clock3, ChevronRight } from 'lucide-react';
 import styles from './Dashboard.module.css';
+import ExerciseDemo from '../components/ExerciseDemo';
 import {getBlockColor} from '../services/blockColors';
 import {athleteName} from '../services/athleteIdentity';
 import {draftKeyFor,ownedPlanned,readDraft,draftHasChanges} from '../services/workoutDrafts';
@@ -300,6 +301,7 @@ const StudentArea = () => {
                                         }}>
                                             {ex.name || 'Exercício sem nome'}
                                         </span>
+                                        <ExerciseDemo name={ex.name} coachId={workout.user_id}/>
 
                                         {/* Séries x Reps */}
                                         <span style={{
