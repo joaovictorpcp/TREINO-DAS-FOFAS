@@ -36,7 +36,7 @@ function DemoDialog({name,owner,exerciseKey,editable,close}){
   return()=>{active=false;controller.abort();};
  },[owner,exerciseKey,editable]);
  async function save(e){
-  e.preventDefault();if(!editable||saving||loading)return;
+  e.preventDefault();e.stopPropagation();if(!editable||saving||loading)return;
   const id=youtubeId(url);if(!id){setError('Informe um link válido de vídeo do YouTube.');return;}
   setSaving(true);setError('');setSaved('');
   try{
