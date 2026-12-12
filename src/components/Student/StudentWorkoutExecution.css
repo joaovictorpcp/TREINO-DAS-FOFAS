@@ -39,3 +39,9 @@
 .jv-execution-editor,.jv-execution-progress{border-radius:10px}
 .jv-execution-fields{gap:10px}
 @media(max-width:768px){.jv-execution .input{font-size:16px;min-height:44px}}
+
+/* Separate video and block controls; no nested interactive elements. */
+.jv-demo-block-open{appearance:none;background:none;border:0;padding:0;color:inherit;text-align:left;cursor:pointer;font:inherit;min-width:0;width:100%}
+.jv-demo-summary-open{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:1}
+.jv-demo-summary-open>span{min-width:0}
+.jv-demo-summary-open>svg{flex-shrink:0;color:var(--text-secondary)}
