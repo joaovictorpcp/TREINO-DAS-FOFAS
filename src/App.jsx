@@ -43,6 +43,7 @@ const StudentPlanningPage=React.lazy(()=>import('./pages/StudentPlanningPage'));
 const AthleteProfilePage=React.lazy(()=>import('./pages/AthleteProfilePage'));
 const SportAssessmentsPage=React.lazy(()=>import('./pages/SportAssessmentsPage'));
 const PeriodizationPage=React.lazy(()=>import('./pages/PeriodizationPage'));
+const ExerciseLibraryPage=React.lazy(()=>import('./pages/ExerciseLibraryPage'));
 const ReportsPage=React.lazy(()=>import('./pages/ReportsPage'));
 
 function App() {
@@ -75,6 +76,7 @@ const MainContent = () => {
         <Route path="/create" element={<AdminRoute><CreateWorkout /></AdminRoute>} />
         <Route path="/mesocycle-builder" element={<AdminRoute><MesocycleBuilder /></AdminRoute>} />
         <Route path="/students" element={<AdminRoute><StudentsPage /></AdminRoute>} />
+        <Route path="/biblioteca-exercicios" element={<AdminRoute><ExerciseLibraryPage /></AdminRoute>} />
 
         {/* SHARED Routes (Accessible by both, provided they have student context selected) */}
         <Route path="/workouts" element={<ProtectedRoute><WorkoutsPage /></ProtectedRoute>} />
