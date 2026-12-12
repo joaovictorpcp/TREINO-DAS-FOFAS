@@ -7,6 +7,7 @@ import clsx from 'clsx';
 import Tooltip from '../components/ui/Tooltip';
 import Modal from '../components/ui/Modal';
 import styles from './CreateWorkout.module.css';
+import ExerciseDemo from '../components/ExerciseDemo';
 import StudentWorkoutExecution from '../components/Student/StudentWorkoutExecution';
 import { getStoredPrescription, getEndurancePrescription, isPlannedEndurance, derivePace } from '../services/endurancePrescription';
 import { powerStress } from '../services/enduranceCalculators';
@@ -37,7 +38,8 @@ const ExerciseRow = memo(({
     onRemove,
     onAddSuperset,
     calculateVTT,
-    isHighStress
+    isHighStress,
+    demoCoachId
 }) => {
     const vtt = calculateVTT(ex.sets, ex.reps, ex.load);
     const highStress = isHighStress(ex.rpe, ex.rir);
@@ -157,6 +159,7 @@ const ExerciseRow = memo(({
                             style={{ fontWeight: '500', width: '100%', background: 'transparent', border: 'none', color: 'var(--text-primary)' }}
                         />
                     </div>
+                        <ExerciseDemo name={ex.name} coachId={demoCoachId}/>
                 </div>
             </div>
 
@@ -748,7 +751,7 @@ const TrainingLog = () => {
     }
     if (progressive) {
         return <StudentWorkoutExecution
-            category={category} workoutDate={workoutDate} groups={progressGroups} currentGroup={currentGroup}
+            demoCoachId={workoutSource.user_id} category={category} workoutDate={workoutDate} groups={progressGroups} currentGroup={currentGroup}
             isConfirmed={isConfirmed} allConfirmed={allConfirmed} prescribed={prescription?.exercises || workoutSource.exercises || []} prescription={prescription}
             onOpen={key => setActiveBlock(key)}
             onBack={() => { if (persistDraft(confirmed, null)) setActiveBlock(null); }}
@@ -988,6 +991,7 @@ const TrainingLog = () => {
                                                     onAddSuperset={addSuperset}
                                                     calculateVTT={calculateVTT}
                                                     isHighStress={isHighStress}
+                                                    demoCoachId={workoutSource?.user_id}
                                                 />
                                             ))}
                                         </div>
@@ -1007,6 +1011,7 @@ const TrainingLog = () => {
                                             onAddSuperset={addSuperset}
                                             calculateVTT={calculateVTT}
                                             isHighStress={isHighStress}
+                                                    demoCoachId={workoutSource?.user_id}
                                         />
                                     ));
                                 }
