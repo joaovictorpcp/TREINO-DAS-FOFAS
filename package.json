@@ -8,7 +8,7 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "node tests/regression.mjs"
+    "test": "node tests/regression.mjs && node tests/crossfit-api.mjs"
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.1",
