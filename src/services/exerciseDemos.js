@@ -1,5 +1,5 @@
 // Exact normalized name matching: no guessing or conflating exercise variants.
-export const exerciseDemoKey = name => String(name??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase().replace(/\s+/g,' ').slice(0,180);
+export function exerciseDemoKey(name){const k=String(name??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase().replace(/\s+/g,' ');return k.length<=180?k:'';}
 export const validVideoId = id => typeof id==='string' && /^[A-Za-z0-9_-]{11}$/.test(id);
 export function youtubeId(value){
  const text=String(value??'').trim();if(validVideoId(text))return text;
