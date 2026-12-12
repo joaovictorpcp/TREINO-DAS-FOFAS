@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import ExerciseDemo from '../components/ExerciseDemo';
 import { useWorkout } from '../context/WorkoutContext';
 import { useStudent } from '../context/StudentContext';
 import { useNavigate } from 'react-router-dom';
@@ -708,7 +709,7 @@ const Builder = ({selectedStudentId}) => {
                                                                 className={styles.cellInputName}
                                                                 placeholder="Nome do exercício"
                                                             />
-                                                            {isLinked && <span className={styles.supersetBadge}>Conj.</span>}
+                                                            <ExerciseDemo name={ex.name}/>{isLinked && <span className={styles.supersetBadge}>Conj.</span>}
                                                         </div>
 
                                                         {/* Coluna: Séries */}
