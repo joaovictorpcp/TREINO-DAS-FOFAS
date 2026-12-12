@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { Home, PlusCircle, Activity, Users, TrendingUp, Scale, LogOut, Calculator, Menu, X, Heart, ClipboardList, CalendarDays, FileText } from 'lucide-react';
+import { Home, PlusCircle, Activity, Users, TrendingUp, Scale, LogOut, Calculator, Menu, X, Heart, ClipboardList, CalendarDays, FileText, BookOpen } from 'lucide-react';
 import clsx from 'clsx';
 import { useStudent } from '../../context/StudentContext';
 import { useAuth } from '../../context/AuthContext';
@@ -15,6 +15,7 @@ const COACH_LINKS = [
     { to: '/weight', label: 'Avaliação corporal', short: 'Medidas', icon: Scale },
     { to: '/calculator', label: 'Calculadoras', icon: Calculator },
     { to: '/students', label: 'Gerenciar alunos', icon: Users },
+    { to: '/biblioteca-exercicios', label: 'Biblioteca de exercícios', icon: BookOpen },
     { to: '/perfil-esportivo', label: 'Perfil esportivo', icon: Heart },
     { to: '/avaliacoes-esportivas', label: 'Avaliações esportivas', icon: ClipboardList },
     { to: '/periodizacao', label: 'Periodização', icon: CalendarDays },
@@ -35,7 +36,7 @@ const STUDENT_LINKS = [
 const GROUPS=[
     {label:'Treinamento',paths:['/dashboard','/area-do-aluno','/workouts','/aluno-planejamento','/mesocycle-builder','/periodizacao']},
     {label:'Acompanhamento',paths:['/performance','/relatorios','/weight','/perfil-esportivo','/avaliacoes-esportivas']},
-    {label:'Ferramentas e gestão',paths:['/calculator','/students']}
+    {label:'Ferramentas e gestão',paths:['/calculator','/students','/biblioteca-exercicios']}
 ];
 const Layout = ({ children }) => {
     const { selectedStudentId, setSelectedStudentId, students, loading:athletesLoading } = useStudent();
@@ -45,7 +46,7 @@ const Layout = ({ children }) => {
     const [menuOpen, setMenuOpen] = useState(false);
     const coach = role === 'professor';
     const links = coach ? COACH_LINKS : STUDENT_LINKS;
-    const visible = Boolean(session && (coach?(selectedStudentId||location.pathname==='/calculator'):role==='aluno'));
+    const visible = Boolean(session && (coach?(selectedStudentId||['/calculator','/biblioteca-exercicios'].includes(location.pathname)):role==='aluno'));
     const contextLabel=coach?selectedAthleteLabel(students,selectedStudentId,session?.user?.id,athletesLoading):'Área do aluno';
     const home = visible ? (coach ? (selectedStudentId?'/dashboard':'/gateway') : '/area-do-aluno') : (session ? '/gateway' : '/');
     const isWorkoutRoute = location.pathname.startsWith('/edit/') || location.pathname === '/workouts';
