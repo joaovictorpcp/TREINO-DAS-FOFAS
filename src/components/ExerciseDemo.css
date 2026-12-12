@@ -1,0 +1,21 @@
+.jv-demo-trigger{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:34px;height:34px;padding:0;border:1px solid var(--border-subtle);border-radius:8px;background:var(--bg-input);color:var(--accent-primary);cursor:pointer}
+.jv-demo-trigger:hover,.jv-demo-trigger:focus-visible{border-color:var(--accent-primary)}
+.jv-demo-dialog{position:fixed;inset:0;margin:auto;width:min(520px,calc(100% - 24px));max-height:calc(100% - 24px);max-height:calc(100dvh - 24px);padding:0;border:1px solid var(--border-subtle);border-radius:14px;color:var(--text-primary);background:var(--bg-secondary);overflow:auto;overscroll-behavior:contain;box-shadow:0 16px 64px #0008}
+.jv-demo-dialog::backdrop{background:rgba(0,0,0,.68)}
+.jv-demo-content{display:grid;gap:14px;padding:18px}
+.jv-demo-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.jv-demo-head h2{font:inherit;font-size:1.12rem;font-weight:750;overflow-wrap:anywhere;margin-top:5px}
+.jv-demo-head small{color:var(--accent-primary);font-size:.67rem;letter-spacing:.07em;font-weight:700}
+.jv-demo-content p{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.9rem;line-height:1.55;color:var(--text-secondary)}
+.jv-demo-content h3{font-size:.92rem;margin-bottom:4px}
+.jv-demo-player{min-height:200px;aspect-ratio:16/9;width:100%;border-radius:9px;overflow:hidden;background:#111;display:grid}
+.jv-demo-player iframe{border:0;width:100%;height:100%;min-height:200px}
+.jv-demo-play{display:grid;align-content:center;justify-items:center;gap:8px;background:transparent;border:0;color:var(--accent-primary);font:inherit;cursor:pointer;padding:15px}
+.jv-demo-play small,.jv-demo-link{color:var(--text-secondary);font-size:.8rem}
+.jv-demo-link{display:inline-flex;align-items:center;gap:6px;justify-self:start}
+.jv-demo-form{display:grid;gap:10px}
+.jv-demo-form label{display:grid;gap:6px;font-size:.85rem;color:var(--text-secondary)}
+.jv-demo-form .input{width:100%;min-width:0}
+.jv-demo-error{color:#fca5a5!important}
+.jv-demo-name-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+@media(max-width:768px){.jv-demo-trigger{width:40px;height:40px}.jv-demo-dialog{width:calc(100% - 20px);max-height:calc(100dvh - 20px);border-radius:12px}.jv-demo-content{padding:14px}.jv-demo-form .input{font-size:16px}.jv-demo-player{min-height:200px}}
