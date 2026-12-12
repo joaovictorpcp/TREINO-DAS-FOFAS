@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowLeft, ChevronRight, CheckCircle2, Circle, Clock3, Dumbbell, Save } from 'lucide-react';
 import './StudentWorkoutExecution.css';
+import ExerciseDemo from '../ExerciseDemo';
 import {getBlockColor} from '../../services/blockColors';
 
 const shown = value => value === '' || value == null ? '—' : String(value);
@@ -9,7 +10,7 @@ const number = value => Number(String(value).replace(',', '.'));
 const valid = (value, min, max) => hasValue(value) && Number.isFinite(number(value)) && number(value) >= min && number(value) <= max;
 
 export default function StudentWorkoutExecution({
-    category, workoutDate, groups, currentGroup, isConfirmed, allConfirmed,
+    demoCoachId, category, workoutDate, groups, currentGroup, isConfirmed, allConfirmed,
     prescribed, prescription, onOpen, onBack, onUpdate, onConfirm, onFinish, saving,
     notice, duration, setDuration, effort, setEffort, observations, setObservations
 }) {
@@ -45,7 +46,7 @@ export default function StudentWorkoutExecution({
                     const {ex,index} = item;
                     const plan = original(item);
                     return <article className="jv-execution-exercise" key={ex.id ?? index}>
-                        <h3>{ex.name}</h3>
+                        <div className="jv-demo-name-row"><h3>{ex.name}</h3><ExerciseDemo name={plan.name||ex.name} coachId={demoCoachId}/></div>
                         <p>Prescrito: {shown(plan.sets)} × {shown(plan.reps)} · Descanso: {shown(plan.rest)}</p>
                         {hasValue(plan.load) && <p>Carga de referência: {plan.load} kg</p>}
                         {hasValue(plan.targetRpe) && <p>PSE alvo: {plan.targetRpe}</p>}
@@ -70,16 +71,16 @@ export default function StudentWorkoutExecution({
             <section className="jv-execution-list" aria-label="Treino completo">
                 {groups.map(group => {
                     const complete = isConfirmed(group);
-                    return <button key={group.key} type="button" className="jv-execution-block" style={{borderLeft:'4px solid '+(getBlockColor(group.items[0]?.ex?.block)||'var(--border-subtle)')}} onClick={() => onOpen(group.key)} disabled={saving}>
-                        <div className="jv-execution-block-head"><span className="jv-execution-block-label" style={{color:getBlockColor(group.items[0]?.ex?.block)||'var(--text-primary)'}}><Dumbbell size={17}/> {group.label}</span>
-                            <span className={complete ? 'jv-execution-done' : 'jv-execution-pending'}>{complete ? <CheckCircle2 size={15}/> : <Circle size={15}/>} {complete ? 'Confirmado' : 'Pendente'}</span></div>
+                    return <article key={group.key} className="jv-execution-block" style={{borderLeft:'4px solid '+(getBlockColor(group.items[0]?.ex?.block)||'var(--border-subtle)')}}>
+                        <button type="button" className="jv-execution-block-head jv-demo-block-open" onClick={()=>onOpen(group.key)} disabled={saving}><span className="jv-execution-block-label" style={{color:getBlockColor(group.items[0]?.ex?.block)||'var(--text-primary)'}}><Dumbbell size={17}/> {group.label}</span>
+                            <span className={complete ? 'jv-execution-done' : 'jv-execution-pending'}>{complete ? <CheckCircle2 size={15}/> : <Circle size={15}/>} {complete ? 'Confirmado' : 'Pendente'}</span></button>
                         {group.items.map(item => {
                             const {ex,index} = item;
                             const plan = original(item);
-                            return <div className="jv-execution-summary" key={ex.id ?? index}><div><strong>{ex.name}</strong><p>Prescrito: {shown(plan.sets)} × {shown(plan.reps)} · {shown(plan.rest)} descanso</p>
-                                {complete && <p>Realizado: {shown(ex.sets)} × {shown(ex.reps)} · {hasValue(ex.load) ? ex.load + ' kg' : 'Carga —'} · PSE {shown(ex.rpe)} · RIR {shown(ex.rir)}</p>}</div><ChevronRight size={19}/></div>;
+                            return <div className="jv-execution-summary" key={ex.id ?? index}><button type="button" className="jv-demo-block-open jv-demo-summary-open" onClick={()=>onOpen(group.key)} disabled={saving}><span><strong>{ex.name}</strong><p>Prescrito: {shown(plan.sets)} × {shown(plan.reps)} · {shown(plan.rest)} descanso</p>
+                                {complete && <p>Realizado: {shown(ex.sets)} × {shown(ex.reps)} · {hasValue(ex.load) ? ex.load + ' kg' : 'Carga —'} · PSE {shown(ex.rpe)} · RIR {shown(ex.rir)}</p>}</span><ChevronRight size={19}/></button><ExerciseDemo name={plan.name||ex.name} coachId={demoCoachId}/></div>;
                         })}
-                    </button>;
+                    </article>;
                 })}
                 {!groups.length && <p>Nenhum exercício prescrito neste treino.</p>}
             </section>
