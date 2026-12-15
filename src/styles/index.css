@@ -407,3 +407,13 @@ input[type="checkbox"],input[type="radio"]{appearance:auto;-webkit-appearance:au
  a:not([class]){min-height:0}
  .responsive-panel{padding:12px}
 }
+
+/* Mobile feedback: explicit foreground on filled actions and viewport-bound dialogs. */
+.btn.btn-primary, .btn.btn-primary[aria-pressed="true"] { background:var(--accent-primary); color:var(--text-on-accent); border-color:var(--accent-primary); }
+.jv-view-toggle[aria-pressed="true"] { background:var(--accent-primary); color:var(--text-on-accent); }
+.jv-view-toggle svg { color:inherit; flex-shrink:0; }
+.jv-viewport-dialog { position:fixed; inset:0; margin:auto; width:min(420px,calc(100% - 24px)); max-width:100%; max-height:calc(100vh - 24px); max-height:calc(100dvh - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)); overflow:auto; overscroll-behavior:contain; padding:18px; border:1px solid var(--border-subtle); border-radius:14px; background:var(--bg-card); color:var(--text-primary); box-shadow:0 12px 42px rgba(0,0,0,.45); }
+.jv-viewport-dialog::backdrop { background:rgba(0,0,0,.72); }
+.jv-dialog-actions { position:sticky; bottom:-18px; background:var(--bg-card); padding:10px 0 12px; border-top:1px solid var(--border-subtle); }
+.jv-viewport-dialog .input { min-width:0; max-width:100%; }
+@media(max-width:768px){ .jv-viewport-dialog .input { font-size:16px; } .jv-viewport-dialog .jv-dialog-actions { flex-wrap:wrap; } .jv-viewport-dialog .jv-dialog-actions .btn { min-width:110px; } }

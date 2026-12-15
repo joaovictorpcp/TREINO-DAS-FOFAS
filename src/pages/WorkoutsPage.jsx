@@ -112,12 +112,15 @@ const WorkoutsPage = () => {
                     {/* View Switcher */}
                     <div style={{ display: 'flex', background: 'var(--bg-secondary)', padding: '4px', borderRadius: '8px' }}>
                         <button
+                            type="button"
+                            aria-pressed={viewMode === 'calendar'}
+                            className="jv-view-toggle"
                             onClick={() => setViewMode('calendar')}
                             style={{
                                 display: 'flex', alignItems: 'center', gap: '6px',
                                 padding: '6px 16px', borderRadius: '6px', border: 'none',
                                 background: viewMode === 'calendar' ? 'var(--accent-primary)' : 'transparent',
-                                color: viewMode === 'calendar' ? '#000' : 'var(--text-secondary)',
+                                color: viewMode === 'calendar' ? 'var(--text-on-accent)' : 'var(--text-secondary)',
                                 fontWeight: 600, cursor: 'pointer', boxShadow: viewMode === 'calendar' ? '0 1px 2px rgba(0,0,0,0.1)' : 'none',
                                 transition: 'all 0.2s'
                             }}
@@ -125,12 +128,15 @@ const WorkoutsPage = () => {
                             <LayoutGrid size={16} /> Calendário
                         </button>
                         <button
+                            type="button"
+                            aria-pressed={viewMode === 'list'}
+                            className="jv-view-toggle"
                             onClick={() => setViewMode('list')}
                             style={{
                                 display: 'flex', alignItems: 'center', gap: '6px',
                                 padding: '6px 16px', borderRadius: '6px', border: 'none',
                                 background: viewMode === 'list' ? 'var(--accent-primary)' : 'transparent',
-                                color: viewMode === 'list' ? '#000' : 'var(--text-secondary)',
+                                color: viewMode === 'list' ? 'var(--text-on-accent)' : 'var(--text-secondary)',
                                 fontWeight: 600, cursor: 'pointer', boxShadow: viewMode === 'list' ? '0 1px 2px rgba(0,0,0,0.1)' : 'none',
                                 transition: 'all 0.2s'
                             }}

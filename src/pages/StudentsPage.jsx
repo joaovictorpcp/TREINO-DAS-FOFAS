@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import ViewportDialog from '../components/ui/ViewportDialog';
 import { useStudent } from '../context/StudentContext';
 import { Users, Trash2, Edit2, Calendar, Heart, X, Check } from 'lucide-react';
 
@@ -165,23 +166,7 @@ const StudentsPage = () => {
 
             {/* MODAL DE EDIÇÃO DE ATLETA */}
             {editingStudent && (
-                <div style={{
-                    position: 'fixed',
-                    inset: 0,
-                    backgroundColor: 'rgba(0, 0, 0, 0.75)',
-                    backdropFilter: 'blur(4px)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    zIndex: 1000,
-                    padding: '1rem'
-                }}>
-                    <div className="glass-panel animate-fade-in" style={{
-                        maxWidth: '420px',
-                        width: '100%',
-                        padding: '1.75rem',
-                        border: '1px solid var(--border-subtle)'
-                    }}>
+                <ViewportDialog label="Editar Perfil do Atleta" onClose={() => setEditingStudent(null)} busy={isSaving}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
                             <h3 style={{ margin: 0, fontSize: '1.2rem', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                                 <Edit2 size={18} color="var(--accent-primary)" />
@@ -190,6 +175,8 @@ const StudentsPage = () => {
                             <button
                                 type="button"
                                 onClick={() => setEditingStudent(null)}
+                                disabled={isSaving}
+                                aria-label="Fechar edição"
                                 style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}
                             >
                                 <X size={20} />
@@ -240,7 +227,7 @@ const StudentsPage = () => {
                                 )}
                             </div>
 
-                            <div style={{ display: 'flex', gap: '10px', marginTop: '0.75rem' }}>
+                            <div className="jv-dialog-actions" style={{ display: 'flex', gap: '10px', marginTop: '0.75rem' }}>
                                 <button
                                     type="button"
                                     onClick={() => setEditingStudent(null)}
@@ -260,8 +247,7 @@ const StudentsPage = () => {
                                 </button>
                             </div>
                         </form>
-                    </div>
-                </div>
+                </ViewportDialog>
             )}
         </div>
     );
