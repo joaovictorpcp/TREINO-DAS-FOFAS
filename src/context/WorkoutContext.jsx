@@ -3,6 +3,7 @@ import { supabase } from '../services/supabase';
 import { useAuth } from './AuthContext';
 import { exerciseForWeek } from '../services/weeklyProgression';
 import {resolveVolume} from '../services/structuredWorkout';
+import {preserveCoachStatus} from '../services/coachPrescription';
 
 /* eslint-disable react-refresh/only-export-components */
 
@@ -125,6 +126,7 @@ export const WorkoutProvider = ({ children }) => {
     delete newWorkout.id; // DB generates ID usually, but we can pass it if we want. Schema uses gen_random_uuid()
     delete newWorkout.studentId; // Mapped to student_id
     newWorkout.user_id=uid;newWorkout.student_id=workout.studentId;
+    if(coach)newWorkout.status='planned';
 
     try {
       const { data, error } = await supabase
@@ -420,9 +422,11 @@ export const WorkoutProvider = ({ children }) => {
       // keyed on student_id = auth.uid() can allow students to update their own workouts,
       // even when the original creator (user_id) was the professor.
       // Remove the 'id' field from the payload for the UPDATE (it's in the .eq() filter).
-      const { id: _removeId, ...updatePayload } = dbData;
+      const { id: _removeId, ...rawPayload } = dbData;
+      const updatePayload=coach?preserveCoachStatus(rawPayload):rawPayload;
 
       let query = supabase.from('workouts').update(updatePayload).eq('id', id).eq(coach?'user_id':'student_id',uid);
+      if(coach)query=query.eq('status',existing.status);
       if (expectedPlanned) {
         const uid=session?.user?.id;
         if (!uid || expectedPlanned.studentId!==uid || updatePayload.student_id!==uid) throw new Error('Sessão de outro aluno.');
@@ -463,13 +467,15 @@ export const WorkoutProvider = ({ children }) => {
     if (!coach || workout?.user_id !== uid || workout?.status !== 'planned') {
       return {ok:false,message:'Apenas o autor pode ajustar uma sessão ainda planejada.'};
     }
-    const allowed = ['date','duration_minutes','distance_km','session_rpe','main_set_description','drills_description','exercises','meta'];
+    const allowed = ['date','category','observations','duration_minutes','distance_km','session_rpe','main_set_description','drills_description','exercises','meta'];
     const payload = Object.fromEntries(allowed.filter(k=>Object.hasOwn(patch,k)).map(k=>[k,patch[k]]));
     try {
       let query=supabase.from('workouts').update(payload)
         .eq('id',workout.id).eq('user_id',session.user.id)
         .eq('student_id',workout.studentId??workout.student_id)
         .eq('status','planned').eq('date',workout.date);
+      const revision=workout.meta?.prescriptionRevision||'';
+      query=revision?query.eq('meta->>prescriptionRevision',revision):query.is('meta->>prescriptionRevision',null);
       if(workout.prescription_snapshot?.capturedAt)query=query.eq('prescription_snapshot->>capturedAt',workout.prescription_snapshot.capturedAt);
       const {data,error}=await query.select().maybeSingle();
       if(error)throw error;
@@ -479,6 +485,19 @@ export const WorkoutProvider = ({ children }) => {
     } catch {
       return {ok:false,message:'Não foi possível salvar o ajuste. Confira as permissões e tente novamente.'};
     }
+  };
+
+  // Explicit action only: never reopen as a side effect of saving an edit.
+  const reopenWorkout = async (workout) => {
+    if(!coach||workout?.user_id!==uid||workout?.status!=='completed')return {ok:false,message:'Treino não autorizado ou não concluído.'};
+    try{
+      const {data,error}=await supabase.from('workouts').update({status:'planned'})
+        .eq('id',workout.id).eq('user_id',uid).eq('student_id',workout.studentId??workout.student_id)
+        .eq('status','completed').eq('date',workout.date).select().maybeSingle();
+      if(error||!data)return {ok:false,message:'O treino mudou ou não foi possível reabrir. Atualize o calendário.'};
+      setWorkouts(prev=>prev.map(w=>w.id===data.id?{...data,studentId:data.student_id}:w));
+      return {ok:true};
+    }catch{return {ok:false,message:'Não foi possível reabrir o treino.'};}
   };
 
   const deleteWorkout = async (id) => {
@@ -1138,6 +1157,7 @@ export const WorkoutProvider = ({ children }) => {
       deleteWorkout,
       updateWorkout,
       updatePlannedWorkout,
+      reopenWorkout,
       getWorkoutById,
       clearWorkouts,
       calculateVolumeLoad, // Exposed now
