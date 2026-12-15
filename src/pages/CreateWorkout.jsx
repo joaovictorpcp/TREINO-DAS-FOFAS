@@ -15,7 +15,7 @@ import ActivityImport from '../components/Student/ActivityImport';
 import WorkoutExport from '../components/WorkoutExport';
 import {targetLabel} from '../services/prescriptionTargets';
 import {StructuredPreview} from '../components/StructuredWorkoutEditor';
-import {draftKeyFor,ownedPlanned,readDraft,writeDraft,matchesRevision,prescriptionRevisionOf} from '../services/workoutDrafts';
+import {executionDraftKey,ownedEditableDraft,readDraft,writeDraft,matchesRevision,prescriptionRevisionOf} from '../services/workoutDrafts';
 
 import { useStudent } from '../context/StudentContext';
 
@@ -348,7 +348,8 @@ const TrainingLog = () => {
     const [elevation, setElevation] = useState('');
 
     // Student workout drafts are isolated by authenticated user and workout.
-    const draftKey = role === 'aluno' ? draftKeyFor(session?.user?.id,id) : null;
+    const workoutSource = id ? getWorkoutById(id) : null;
+    const draftKey = role === 'aluno' ? executionDraftKey(session?.user?.id,workoutSource) : null;
     const [hydratedKey, setHydratedKey] = useState(null);
     const [confirmed, setConfirmed] = useState({});
     const [activeBlock, setActiveBlock] = useState(null);
@@ -360,10 +361,9 @@ const TrainingLog = () => {
     const [saving, setSaving] = useState(false);
     const savingRef = useRef(false);
     const initialized = useRef(null);
-    const workoutSource = id ? getWorkoutById(id) : null;
     const plannedCardio = isPlannedEndurance(workoutSource);
     const prescription = getEndurancePrescription(workoutSource) || getStoredPrescription(workoutSource);
-    const localDraft = Boolean(draftKey && ownedPlanned(workoutSource,session?.user?.id));
+    const localDraft = Boolean(draftKey && ownedEditableDraft(workoutSource,session?.user?.id));
     const progressive = Boolean(localDraft && (workoutSource.activity_type || 'weightlifting') === 'weightlifting');
     const progressGroups = (() => {
         const groups = new Map();
@@ -380,10 +380,10 @@ const TrainingLog = () => {
     const isConfirmed = group => confirmed[group.key] === signature(group);
     const allConfirmed = progressGroups.length > 0 && progressGroups.every(isConfirmed);
     const currentGroup = progressGroups.find(g => g.key === activeBlock) || null;
-    const persistDraft = (nextConfirmed = confirmed, nextBlock = activeBlock, pending = pendingSync) => {
+    const persistDraft = (nextConfirmed = confirmed, nextBlock = activeBlock, pending = pendingSync, exerciseValues = exercises) => {
         if (!localDraft || hydratedKey !== draftKey || draftConflict) return false;
         try {
-            writeDraft(localStorage,draftKey,{exercises,observations,sessionRpe,durationMinutes,workoutDate,category,confirmed:nextConfirmed,activeBlock:nextBlock,prescriptionRevision:prescriptionRevisionOf(workoutSource),activityType,distance,avgHr,avgWatts,avgPace,elevation,normalizedPower,sessionFtp,activityImport,pendingSync:pending});
+            writeDraft(localStorage,draftKey,{exercises:exerciseValues,observations,sessionRpe,durationMinutes,workoutDate,category,confirmed:nextConfirmed,activeBlock:nextBlock,prescriptionRevision:prescriptionRevisionOf(workoutSource),activityType,distance,avgHr,avgWatts,avgPace,elevation,normalizedPower,sessionFtp,activityImport,pendingSync:pending});
             setDraftNotice(pending?'Treino salvo neste dispositivo; envio pendente.':'Rascunho salvo neste dispositivo.');
             return true;
         } catch {
@@ -444,7 +444,7 @@ const TrainingLog = () => {
                 setSessionFtp(separateActual ? '' : (workoutToEdit.meta?.powerMetrics?.ftp ?? ''));
                 setAvgPace(separateActual ? '' : (workoutToEdit.average_pace ?? ''));
                 setElevation(separateActual ? '' : (workoutToEdit.elevation_gain ?? ''));
-                if (draftKey && ownedPlanned(workoutToEdit,session?.user?.id)) {
+                if (draftKey && ownedEditableDraft(workoutToEdit,session?.user?.id)) {
                     try {
                         const draft=readDraft(localStorage,draftKey);
                         if (draft) {
@@ -613,7 +613,7 @@ const TrainingLog = () => {
                     id: isEditing ? id : undefined,
                     activity_type: 'weightlifting',
                     date: getLocalISO(workoutDate),
-                    status: 'completed',
+                    status: role === 'professor' && (!existingWorkout || existingWorkout.status === 'planned') ? 'planned' : 'completed',
                     category,
                     observations,
                     session_rpe: sessionRpe ? parseFloat(sessionRpe) : null,
@@ -647,7 +647,7 @@ const TrainingLog = () => {
                     id: isEditing ? id : undefined,
                     activity_type: activityType,
                     date: getLocalISO(workoutDate),
-                    status: 'completed',
+                    status: role === 'professor' && (!existingWorkoutCardio || existingWorkoutCardio.status === 'planned') ? 'planned' : 'completed',
                     category: category || activityType.charAt(0).toUpperCase() + activityType.slice(1),
                     observations,
                     session_rpe: sessionRpe ? parseFloat(sessionRpe) : null,
@@ -685,7 +685,7 @@ const TrainingLog = () => {
                 if(persisted)setPendingSync(true);
                 if(!navigator.onLine){setDraftNotice(persisted?'Sem conexão. Treino salvo neste dispositivo; finalize novamente quando voltar à internet.':'Sem conexão e sem armazenamento local. Mantenha esta tela aberta.');return;}
             }
-            const expected=localDraft?{studentId:session.user.id,date:workoutSource.date,revision:workoutSource.meta?.prescriptionRevision||'',snapshotCapturedAt:workoutSource.prescription_snapshot?.capturedAt||null}:null;
+            const expected=localDraft?{studentId:session.user.id,status:workoutSource.status,date:workoutSource.date,revision:workoutSource.meta?.prescriptionRevision||'',snapshotCapturedAt:workoutSource.prescription_snapshot?.capturedAt||null}:null;
             const ok = await updateWorkout(id, data,expected);
             if (!ok) {if(localDraft)setDraftNotice('Envio não confirmado. Confira a conexão ou se o treino já foi concluído; o rascunho permanece neste dispositivo se o armazenamento estiver disponível.');return;}
         } else {
@@ -755,7 +755,7 @@ const TrainingLog = () => {
             isConfirmed={isConfirmed} allConfirmed={allConfirmed} prescribed={prescription?.exercises || workoutSource.exercises || []} prescription={prescription}
             onOpen={key => setActiveBlock(key)}
             onBack={() => { if (persistDraft(confirmed, null)) setActiveBlock(null); }}
-            onUpdate={(index, field, value) => setExercises(prev => prev.map((ex,i) => i === index ? { ...ex, [field]: value.replace(',', '.') } : ex))}
+            onUpdate={(index, field, value) => { const next=exercises.map((ex,i)=>i===index?{...ex,[field]:value.replace(',', '.')}:ex); persistDraft(confirmed,activeBlock,pendingSync,next); setExercises(next); }}
             onConfirm={confirmBlock} onFinish={handleSubmit} saving={saving} notice={(!online?'Sem conexão · ':'')+(draftNotice||'Rascunho neste dispositivo.')}
             duration={durationMinutes} setDuration={setDurationMinutes}
             effort={sessionRpe} setEffort={value => setSessionRpe(value.replace(',', '.'))}
