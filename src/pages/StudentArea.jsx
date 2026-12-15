@@ -8,7 +8,7 @@ import styles from './Dashboard.module.css';
 import ExerciseDemo from '../components/ExerciseDemo';
 import {getBlockColor} from '../services/blockColors';
 import {athleteName} from '../services/athleteIdentity';
-import {draftKeyFor,ownedPlanned,readDraft,draftHasChanges} from '../services/workoutDrafts';
+import {draftKeyFor,executionDraftKey,ownedEditableDraft,readDraft,draftHasChanges} from '../services/workoutDrafts';
 
 const StudentArea = () => {
     const { user, session, signOut } = useAuth();
@@ -20,8 +20,8 @@ const StudentArea = () => {
     const activeId = session?.user?.id;
     // Only show drafts for the authenticated owner and a known workout.
     const resumable = workouts.flatMap(w=>{
-        if(!ownedPlanned(w,activeId))return [];
-        try{const draft=readDraft(localStorage,draftKeyFor(activeId,w.id));return draftHasChanges(draft,w)?[{...w,localPending:!!draft.pendingSync}]:[];}
+        if(!ownedEditableDraft(w,activeId))return [];
+        try{const draft=readDraft(localStorage,executionDraftKey(activeId,w));return draftHasChanges(draft,w)?[{...w,localPending:!!draft.pendingSync}]:[];}
         catch{return [{...w,localPending:false}];}
     }).sort((a,b)=>new Date(b.date)-new Date(a.date));
     const hasDraft=w=>resumable.some(r=>r.id===w.id);
