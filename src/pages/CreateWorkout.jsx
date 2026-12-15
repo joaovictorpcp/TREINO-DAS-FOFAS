@@ -18,6 +18,7 @@ import {StructuredPreview} from '../components/StructuredWorkoutEditor';
 import {executionDraftKey,ownedEditableDraft,readDraft,writeDraft,matchesRevision,prescriptionRevisionOf} from '../services/workoutDrafts';
 
 import { useStudent } from '../context/StudentContext';
+import {isCoachPrescription,buildPrescriptionPatch,coachSaveStatus} from '../services/coachPrescription';
 
 /* ============================================================
    BLOCK COLOR MAP — colored left border per block letter
@@ -309,7 +310,7 @@ ExerciseRow.displayName = 'ExerciseRow';
 const TrainingLog = () => {
     const navigate = useNavigate();
     const { id } = useParams(); // Get ID from URL if editing
-    const { addWorkout, updateWorkout, getWorkoutById, generateFullMesocycle } = useWorkout();
+    const { addWorkout, updateWorkout, getWorkoutById, generateFullMesocycle, updatePlannedWorkout, reopenWorkout } = useWorkout();
     const { role, session } = useAuth();
     const { selectedStudentId } = useStudent();
 
@@ -361,7 +362,8 @@ const TrainingLog = () => {
     const [saving, setSaving] = useState(false);
     const savingRef = useRef(false);
     const initialized = useRef(null);
-    const plannedCardio = isPlannedEndurance(workoutSource);
+    const coachPrescription = isCoachPrescription(role,workoutSource);
+    const plannedCardio = role === 'aluno' && isPlannedEndurance(workoutSource);
     const prescription = getEndurancePrescription(workoutSource) || getStoredPrescription(workoutSource);
     const localDraft = Boolean(draftKey && ownedEditableDraft(workoutSource,session?.user?.id));
     const progressive = Boolean(localDraft && (workoutSource.activity_type || 'weightlifting') === 'weightlifting');
@@ -431,7 +433,7 @@ const TrainingLog = () => {
                 }
                 setCategory(workoutToEdit.category || workoutToEdit.meta?.category || 'A');
                 setObservations(workoutToEdit.observations || '');
-                const separateActual = isPlannedEndurance(workoutToEdit);
+                const separateActual = role === 'aluno' && isPlannedEndurance(workoutToEdit);
                 setSessionRpe(separateActual ? '' : (workoutToEdit.session_rpe ?? ''));
                 setDurationMinutes(separateActual ? '' : (workoutToEdit.duration_minutes ?? ''));
 
@@ -472,7 +474,7 @@ const TrainingLog = () => {
                 }
             }
         }
-    }, [id, getWorkoutById, draftKey]);
+    }, [id, getWorkoutById, draftKey, role]);
 
     // --- Helpers & Handlers (memoized for ExerciseRow) ---
     const calculateVTT = useCallback((sets, reps, load) => {
@@ -570,6 +572,19 @@ const TrainingLog = () => {
         savingRef.current = true;
         setSaving(true);
         try {
+            if (coachPrescription) {
+                const patch=buildPrescriptionPatch(workoutSource,{date:workoutSource&&workoutDate===new Date(workoutSource.date).toLocaleDateString('en-CA')?workoutSource.date:getLocalISO(workoutDate),category,activityType,exercises,observations,duration:durationMinutes,effort:sessionRpe,distance,mesocycle,week});
+                if(workoutSource){
+                    const result=await updatePlannedWorkout(workoutSource,patch);
+                    if(!result.ok){alert(result.message);return;}
+                }else{
+                    const data={...patch,activity_type:activityType,studentId:selectedStudentId,status:'planned'};
+                    if(!await addWorkout(data))return;
+                    if(autoGenerate&&week===1&&activityType==='weightlifting')await generateFullMesocycle(data);
+                }
+                navigate('/dashboard');
+                return;
+            }
             let normalizedLoad = 0;
             const dur = parseFloat(durationMinutes);
             const rpe = parseFloat(sessionRpe);
@@ -613,7 +628,7 @@ const TrainingLog = () => {
                     id: isEditing ? id : undefined,
                     activity_type: 'weightlifting',
                     date: getLocalISO(workoutDate),
-                    status: role === 'professor' && (!existingWorkout || existingWorkout.status === 'planned') ? 'planned' : 'completed',
+                    status: role === 'professor' ? coachSaveStatus(existingWorkout) : 'completed',
                     category,
                     observations,
                     session_rpe: sessionRpe ? parseFloat(sessionRpe) : null,
@@ -647,7 +662,7 @@ const TrainingLog = () => {
                     id: isEditing ? id : undefined,
                     activity_type: activityType,
                     date: getLocalISO(workoutDate),
-                    status: role === 'professor' && (!existingWorkoutCardio || existingWorkoutCardio.status === 'planned') ? 'planned' : 'completed',
+                    status: role === 'professor' ? coachSaveStatus(existingWorkoutCardio) : 'completed',
                     category: category || activityType.charAt(0).toUpperCase() + activityType.slice(1),
                     observations,
                     session_rpe: sessionRpe ? parseFloat(sessionRpe) : null,
@@ -766,6 +781,7 @@ const TrainingLog = () => {
     if(localDraft&&saving)return <div className="page-container"><p role="status">Verificando e enviando treino...</p></div>;
     return (
         <div className={clsx("page-container animate-fade-in", isEditing && styles.editingMode)}>
+            {role==='professor'&&<div className="glass-panel" role="status" style={{padding:14,marginBottom:16,display:'grid',gap:8}}><strong>{coachPrescription?'Modo prescrição · treino planejado':'Registro concluído · correção de histórico'}</strong><small>{coachPrescription?'Salvar alterações não conclui o treino do aluno.':'Salvar correções mantém o status concluído. Se a sessão foi encerrada por engano, reabra-a antes de editar a prescrição.'}</small>{workoutSource?.status==='completed'&&<button type="button" className="btn" disabled={saving} onClick={async()=>{if(savingRef.current||!window.confirm('Reabrir este treino? Ele voltará a ficar pendente e deixará de contar como concluído. Os dados já registrados serão mantidos.'))return;savingRef.current=true;setSaving(true);try{const result=await reopenWorkout(workoutSource);if(!result.ok)alert(result.message);else navigate('/dashboard');}finally{savingRef.current=false;setSaving(false);}}}>Reabrir treino para o aluno</button>}</div>}
             {localDraft&&<div className="glass-panel" role="status" style={{padding:12,marginBottom:12,fontSize:'.85rem'}}>{!online?'Sem conexão · ':''}{draftNotice||'Preenchimento salvo neste dispositivo.'}{pendingSync&&online?' Conexão disponível: finalize novamente para enviar.':''}</div>}
 
             {/* MAIN ACTIVITY SELECTOR - TOP LEVEL (Controlled Visibility) */}
@@ -1058,7 +1074,7 @@ const TrainingLog = () => {
                         {plannedCardio && <small style={{color:'var(--text-secondary)'}}>Preencha abaixo apenas os dados realmente executados.</small>}
                     </section>}
                     {plannedCardio&&workoutSource&&<WorkoutExport key={'export:'+workoutSource.id+':'+prescriptionRevisionOf(workoutSource)} workout={workoutSource}/>}
-                    <ActivityImport key={String(id||'new')+':'+activityType} sport={activityType} workoutDate={workoutDate} disabled={saving} onApply={(fields,summary)=>{
+                    {!coachPrescription&&<ActivityImport key={String(id||'new')+':'+activityType} sport={activityType} workoutDate={workoutDate} disabled={saving} onApply={(fields,summary)=>{
                         if(fields.duration!==null)setDurationMinutes(String(fields.duration));
                         if(fields.distance!==null)setDistance(String(fields.distance));
                         if(fields.hr!==null)setAvgHr(String(fields.hr));
@@ -1067,18 +1083,18 @@ const TrainingLog = () => {
                         if(fields.ascent!==null)setElevation(String(fields.ascent));
                         if(fields.distance!==null||fields.duration!==null)setAvgPace('');
                         setActivityImport({sport:activityType,format:summary.format,importedAt:new Date().toISOString(),cadence:summary.cadence,timeKind:summary.timeKind,seconds:summary.seconds});
-                    }}/>
-                    <h3 style={{fontSize:'1rem',marginBottom:12}}>{plannedCardio ? 'O que foi realizado' : 'Dados da execução'}</h3>
+                    }}/>} 
+                    <h3 style={{fontSize:'1rem',marginBottom:12}}>{coachPrescription?'Metas da sessão':plannedCardio ? 'O que foi realizado' : 'Dados da execução'}</h3>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%,200px), 1fr))', gap: '1rem' }}>
                         {/* Essential Fields */}
                         <div>
-                            <label className="label" style={{ color: 'var(--text-secondary)' }}>Duração Total (minutos) *</label>
+                            <label className="label" style={{ color: 'var(--text-secondary)' }}>{coachPrescription?'Duração prevista (minutos)':'Duração Total (minutos) *'}</label>
                             <input type="text" inputMode="numeric" pattern="[0-9]*" className="input" placeholder="ex: 45" value={durationMinutes} onChange={e => setDurationMinutes(e.target.value)} style={{ fontSize: '1.1rem', background: 'var(--bg-secondary)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)' }} />
                         </div>
 
                         <div>
                             <label className="label" style={{ color: 'var(--text-secondary)' }}>
-                                RPE da Sessão (0-10) *
+                                {coachPrescription?'PSE alvo (0-10)':'RPE da Sessão (0-10) *'}
                                 <Tooltip text="Percepção de Esforço Média"><HelpCircle size={14} style={{ marginLeft: '6px' }} /></Tooltip>
                             </label>
                             <input type="text" inputMode="decimal" className="input" placeholder="ex: 7" value={sessionRpe} onChange={e => setSessionRpe(e.target.value)} style={{ fontSize: '1.1rem', background: 'var(--bg-secondary)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)' }} />
@@ -1089,7 +1105,7 @@ const TrainingLog = () => {
                             <input type="text" inputMode="decimal" className="input" placeholder={activityType === 'swimming' ? "ex: 1500" : "ex: 5.5"} value={distance} onChange={e => setDistance(e.target.value)} style={{ background: 'var(--bg-secondary)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)' }} />
                         </div>
 
-                        <div>
+                        {!coachPrescription&&<><div>
                             <label className="label" style={{ color: 'var(--text-secondary)' }}>Freq. Cardíaca Média (bpm)</label>
                             <input type="text" inputMode="numeric" pattern="[0-9]*" className="input" placeholder="ex: 145" value={avgHr} onChange={e => setAvgHr(e.target.value)} style={{ background: 'var(--bg-secondary)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)' }} />
                         </div>
@@ -1112,12 +1128,12 @@ const TrainingLog = () => {
                         <div>
                             <label className="label" style={{ color: 'var(--text-secondary)' }}>Ganho de Elevação (m)</label>
                             <input type="text" inputMode="numeric" pattern="[0-9]*" className="input" placeholder="ex: 120" value={elevation} onChange={e => setElevation(e.target.value)} style={{ background: 'var(--bg-secondary)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)' }} />
-                        </div>
+                        </div></>}
                     </div>
                 </div>
             )}
 
-            {activityType === 'cycling' && <details className="glass-panel" style={{padding:16,marginTop:12}}>
+            {!coachPrescription&&activityType === 'cycling' && <details className="glass-panel" style={{padding:16,marginTop:12}}>
                 <summary style={{cursor:'pointer',fontWeight:600}}>Potência avançada (opcional)</summary>
                 <p style={{fontSize:'.85rem',color:'var(--text-secondary)',margin:'10px 0'}}>Somente para sessões com potenciômetro. Informe a NP do dispositivo e o FTP válido na data da sessão. A potência média não é NP.</p>
                 <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,160px),1fr))',gap:12}}>
@@ -1148,7 +1164,7 @@ const TrainingLog = () => {
                     className="input"
                     value={observations}
                     onChange={(e) => setObservations(e.target.value)}
-                    placeholder="Como foi o treino? Dor? Recorde? Clima?"
+                    placeholder={coachPrescription?'Orientações e observações para o aluno':'Como foi o treino? Dor? Recorde? Clima?'}
                     rows={4}
                     style={{ width: '100%', resize: 'vertical', minHeight: '100px', background: 'var(--bg-secondary)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)' }}
                 />
@@ -1157,7 +1173,7 @@ const TrainingLog = () => {
             {/* Save Button — sticky on mobile via CSS */}
             <div className={styles.pageActions}>
                 <button onClick={handleSubmit} disabled={saving} className="btn-primary" style={{ minWidth: '200px', fontSize: '1.1rem' }}>
-                    <Save size={20} style={{ marginRight: '8px' }} /> {saving ? 'Salvando...' : localDraft ? (online?'Finalizar treino':'Guardar para enviar depois') : isEditing ? 'Atualizar Treino' : 'Salvar Treino'}
+                    <Save size={20} style={{ marginRight: '8px' }} /> {saving ? 'Salvando...' : coachPrescription?'Salvar prescrição':role==='professor'?'Salvar correções':localDraft ? (online?'Finalizar treino':'Guardar para enviar depois') : isEditing ? 'Atualizar Treino' : 'Salvar Treino'}
                 </button>
             </div>
         </div>
