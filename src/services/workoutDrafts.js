@@ -1,6 +1,10 @@
 // Device-local drafts. No tokens, credentials, raw activity files or GPS tracks.
 export const draftKeyFor=(userId,workoutId)=>userId&&workoutId?'jv:workout-draft:v2:'+userId+':'+workoutId:null;
 export const ownedPlanned=(w,userId)=>!!w&&!!userId&&(w.studentId??w.student_id)===userId&&w.status==='planned';
+// Completed strength sessions can be corrected without falling back to the old form.
+// Keep correction drafts separate from pending submissions of planned sessions.
+export const ownedEditableDraft=(w,userId)=>ownedPlanned(w,userId)||!!w&&!!userId&&(w.studentId??w.student_id)===userId&&w.status==='completed'&&(w.activity_type||'weightlifting')==='weightlifting';
+export const executionDraftKey=(userId,w)=>ownedEditableDraft(w,userId)?draftKeyFor(userId,w.id)+(w.status==='completed'?':correction':''):null;
 const has=v=>v!=null&&String(v).trim()!=='';
 const cardioFields=['distance','avgHr','avgWatts','avgPace','elevation','normalizedPower','sessionFtp'];
 export function readDraft(storage,key){
