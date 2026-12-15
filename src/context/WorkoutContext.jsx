@@ -426,7 +426,9 @@ export const WorkoutProvider = ({ children }) => {
       if (expectedPlanned) {
         const uid=session?.user?.id;
         if (!uid || expectedPlanned.studentId!==uid || updatePayload.student_id!==uid) throw new Error('Sessão de outro aluno.');
-        query=query.eq('student_id',uid).eq('status','planned').eq('date',expectedPlanned.date);
+        const expectedStatus=expectedPlanned.status||'planned';
+        if(expectedStatus!=='planned'&&!(expectedStatus==='completed'&&(existing.activity_type||'weightlifting')==='weightlifting'))throw Error('Estado de sessão inválido.');
+        query=query.eq('student_id',uid).eq('status',expectedStatus).eq('date',expectedPlanned.date);
         const revision=expectedPlanned.revision||'';
         query=revision?query.eq('meta->>prescriptionRevision',revision):query.is('meta->>prescriptionRevision',null);
         if(expectedPlanned.snapshotCapturedAt)query=query.eq('prescription_snapshot->>capturedAt',expectedPlanned.snapshotCapturedAt);
