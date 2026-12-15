@@ -80,6 +80,11 @@ export function runRegression(){
  check('correction ownership enforced',executionDraftKey('b',completedStrength)===null);
  check('completed cardio behavior unchanged',!ownedEditableDraft({...completedStrength,activity_type:'running'},'a'));
  const store=new Map(),storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)};
+ const strengthKey=executionDraftKey('a',completedStrength);
+ writeDraft(storage,strengthKey,{exercises:[{name:'Crossover',load:'15',rpe:'9'},{name:'Tríceps',load:'15',rpe:'10'}],confirmed:{'block:A':'confirmed'},activeBlock:null});
+ const resumed=readDraft(storage,strengthKey);
+ check('partial block values persist after reopening',resumed.exercises[0].load==='15'&&resumed.exercises[1].rpe==='10'&&resumed.confirmed['block:A']==='confirmed');
+ check('planned draft isolated from correction',readDraft(storage,executionDraftKey('a',plannedStrength))===null);
  writeDraft(storage,'a:bike',{distance:'20',pendingSync:true});
  check('draft roundtrip',readDraft(storage,'a:bike').pendingSync&&matchesRevision(readDraft(storage,'a:bike'),w));
  check('import units',activityFields({sport:'swimming',timeKind:'timer',seconds:1800,meters:1500,hr:null,power:null,np:null,ascent:null},'swimming').distance===1500);
