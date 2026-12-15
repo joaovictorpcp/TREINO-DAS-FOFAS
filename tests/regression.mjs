@@ -1,3 +1,5 @@
+
+import {coachSaveStatus,isCoachPrescription,preserveCoachStatus,buildPrescriptionPatch} from '../src/services/coachPrescription.js';
 import * as c from '../src/services/enduranceCalculators.js';
 import {assess} from '../src/services/sportAssessments.js';
 import {compileBlocks,newStep,resolveVolume} from '../src/services/structuredWorkout.js';
@@ -73,6 +75,17 @@ export function runRegression(){
  check('demo count',demo.length===145);
  check('calendar first week',summarizeWeek(demo,'2026-11-30').sessions.length===10);
  check('draft ownership',ownedPlanned(w,'a')&&!ownedPlanned(w,'b'));
+ check('coach creates planned',coachSaveStatus(null)==='planned');
+ check('coach edits planned without completion',coachSaveStatus({status:'planned'})==='planned'&&isCoachPrescription('professor',{status:'planned'}));
+ check('coach history retains status',coachSaveStatus({status:'completed'})==='completed'&&!isCoachPrescription('professor',{status:'completed'}));
+ check('student completion is separate',!isCoachPrescription('aluno',{status:'planned'}));
+ check('coach generic update cannot change status',!Object.hasOwn(preserveCoachStatus({status:'completed',category:'B'}),'status'));
+ const coachFields={date:'2026-12-15T12:00:00Z',category:'A',activityType:'weightlifting',exercises:[{id:1,name:'Crossover',sets:'3',reps:'8-10',load:'15'}],observations:'orientação',duration:'',effort:'',distance:'',mesocycle:1,week:1};
+ const coachPatch=buildPrescriptionPatch({meta:{phase:'base'},normalized_load:100},coachFields);
+ check('prescription does not write completion or realized load',!Object.hasOwn(coachPatch,'status')&&!Object.hasOwn(coachPatch,'normalized_load')&&!Object.hasOwn(coachPatch,'volume_load_kg'));
+ check('prescription preserves program and changes exercises',coachPatch.meta.phase==='base'&&coachPatch.exercises[0].load==='15'&&coachPatch.meta.prescriptionRevision);
+ const cardioPatch=buildPrescriptionPatch({meta:{prescription:{mainSet:'intervalos'}}},{...coachFields,activityType:'running',duration:'40',distance:'5',effort:'6'});
+ check('coach cardio edit keeps planned targets and notes',cardioPatch.meta.prescription.duration===40&&cardioPatch.meta.prescription.distance===5&&cardioPatch.meta.prescription.mainSet==='intervalos'&&!Object.hasOwn(cardioPatch,'status'));
  const completedStrength={...w,id:'strength-1',status:'completed',activity_type:'weightlifting'};
  const plannedStrength={...completedStrength,status:'planned'};
  check('completed strength correction uses progressive draft',ownedEditableDraft(completedStrength,'a'));
