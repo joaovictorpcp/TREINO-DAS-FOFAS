@@ -1,3 +1,4 @@
+import {isCardio,cardioPlanFields} from './mixedWorkout.js';
 import {effectiveBlocks,scaleBlocks,compileBlocks} from './structuredWorkout.js';
 // Editable rule-based suggestions, not an adaptive or clinically validated prescription.
 const numeric=v=>v!=null&&String(v).trim()!==''&&Number.isFinite(Number(v))?Number(v):null;
@@ -24,6 +25,7 @@ export function generateProgression(workout,modality,weeks,input){
   const auto={generated:true,phase:taper?'Taper':deload?'Descarga':o.growth===0&&o.strengthGrowth===0?'Manutenção':'Progressão'};
   if(modality==='weightlifting'){
    auto.exerciseOverrides=Object.fromEntries(sourceExercises.map(ex=>{
+    if(isCardio(ex))return [ex.id,{}];
     const sets=numeric(ex.sets),load=numeric(ex.load);
     const fields={};
     if(sets!==null&&Number.isInteger(sets)&&sets>0)fields.sets=String(Math.max(1,Math.round(sets*(taper?1-o.taper/100:deload?1-o.deload/100:1))));
@@ -48,5 +50,5 @@ export function generateProgression(workout,modality,weeks,input){
 }
 export function exerciseForWeek(ex,override){
  const patch=override?.exerciseOverrides?.[ex.id]||{};
- return {...ex,...Object.fromEntries(['sets','reps','load','rest','targetRpe'].filter(k=>patch[k]!==undefined&&patch[k]!=='').map(k=>[k,patch[k]]))};
+ return {...ex,...Object.fromEntries((isCardio(ex)?cardioPlanFields:['sets','reps','load','rest','targetRpe']).filter(k=>patch[k]!==undefined&&(isCardio(ex)||patch[k]!=='')).map(k=>[k,patch[k]]))};
 }

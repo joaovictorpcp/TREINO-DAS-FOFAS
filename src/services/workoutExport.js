@@ -1,3 +1,4 @@
+import {isCardio,cardioSummary} from './mixedWorkout.js';
 import {getEndurancePrescription,getStoredPrescription} from './endurancePrescription.js';
 import {fitCrc} from './activityImport.js';
 import {targetLabel} from './prescriptionTargets.js';
@@ -19,7 +20,7 @@ export function workoutText(w){
  if(p.drills)lines.push('Aquecimento: '+p.drills);
  if(p.mainSet)lines.push('Parte principal: '+p.mainSet);
  if(p.blocks?.length)lines.push('Etapas estruturadas:\n'+(blockText(p.blocks,type)||'Etapas inválidas; consulte o treinador.'));
- if(type==='weightlifting')for(const ex of p.exercises||w.exercises||[])lines.push([ex.block,ex.name,ex.sets&&ex.reps?ex.sets+' × '+ex.reps:'',ex.load?'Carga: '+ex.load+' kg':'',ex.rest?'Descanso: '+ex.rest:'',ex.targetRpe?'PSE alvo: '+ex.targetRpe:''].filter(Boolean).join(' · '));
+ if(type==='weightlifting')for(const ex of p.exercises||w.exercises||[])lines.push(isCardio(ex)?ex.name+' · '+cardioSummary(ex):[ex.block,ex.name,ex.sets&&ex.reps?ex.sets+' × '+ex.reps:'',ex.load?'Carga: '+ex.load+' kg':'',ex.rest?'Descanso: '+ex.rest:'',ex.targetRpe?'PSE alvo: '+ex.targetRpe:''].filter(Boolean).join(' · '));
  return lines.filter(Boolean).join('\n');
 }
 export function defaultSteps(w){

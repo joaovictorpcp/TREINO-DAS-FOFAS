@@ -1,0 +1,7 @@
+.jv-mixed-card{display:grid;gap:10px;padding:12px;margin:5px 0;border:1px solid var(--border-subtle);border-left:3px solid var(--accent-primary);border-radius:10px;background:var(--bg-secondary);min-width:0;grid-column:1/-1}
+.jv-mixed-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.jv-mixed-head strong{display:flex;align-items:center;gap:7px;flex:1;color:var(--accent-primary)}
+.jv-mixed-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(125px,100%),1fr));gap:8px}
+.jv-mixed-fields label,.jv-mixed-card>label{display:grid;gap:4px;min-width:0;font-size:.8rem;color:var(--text-secondary)}
+.jv-mixed-fields input,.jv-mixed-card input,.jv-mixed-card select{width:100%;min-width:0;box-sizing:border-box}
+.jv-mixed-insert{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin:5px 0;padding:9px;border:1px dashed var(--border-subtle);border-radius:8px;background:transparent;color:var(--text-secondary);font:inherit;font-size:.82rem;cursor:pointer}
