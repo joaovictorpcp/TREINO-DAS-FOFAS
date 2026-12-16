@@ -1,3 +1,4 @@
+import {isCardio,cardioSummary} from '../services/mixedWorkout';
 import React, { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useWorkout } from '../context/WorkoutContext';
@@ -267,7 +268,7 @@ const Dashboard = () => {
                                         {ex.name || 'Exercício sem nome'}
                                     </span>
                                     <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600, marginLeft: '12px' }}>
-                                        {ex.sets}x{ex.reps}
+                                        {isCardio(ex)?cardioSummary(ex):ex.sets+'x'+ex.reps}
                                     </span>
                                 </div>
                             );

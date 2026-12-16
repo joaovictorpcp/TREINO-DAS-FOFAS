@@ -1,3 +1,4 @@
+import {isCardio,cardioSummary} from '../services/mixedWorkout';
 import React, { useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useStudent } from '../context/StudentContext';
@@ -308,7 +309,7 @@ const StudentArea = () => {
                                             fontSize: '0.8rem', color: 'var(--text-secondary)',
                                             fontWeight: 600, flexShrink: 0
                                         }}>
-                                            {ex.sets}x{ex.reps}
+                                            {isCardio(ex)?cardioSummary(ex):ex.sets+'x'+ex.reps}
                                         </span>
 
                                         {/* Descanso */}

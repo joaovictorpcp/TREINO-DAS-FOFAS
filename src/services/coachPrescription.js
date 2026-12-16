@@ -1,3 +1,4 @@
+import {isCardio,cardioValid} from './mixedWorkout.js';
 // Prescription editing never runs the athlete's completion path.
 export const coachSaveStatus=(existing)=>existing?.status??'planned';
 export const isCoachPrescription=(role,w)=>role==='professor'&&(!w||w.status==='planned');
@@ -10,6 +11,7 @@ export function buildPrescriptionPatch(w,fields){
  if(!date||!Number.isFinite(Date.parse(date)))throw Error('Informe uma data válida.');
  if(minutes!==null&&(!Number.isInteger(minutes)||minutes<=0)||rpe!==null&&(!Number.isFinite(rpe)||rpe<0||rpe>10)||!strength&&km!==null&&(!Number.isFinite(km)||km<0))throw Error('Confira duração, distância e PSE alvo.');
  const validExercises=exercises.filter(e=>String(e?.name||'').trim());
+ if(strength&&exercises.some(e=>isCardio(e)&&!cardioValid(e)))throw Error('Confira duração, distância e demais campos dos aeróbicos.');
  if(strength&&!validExercises.length)throw Error('Adicione pelo menos um exercício.');
  const meta={...(w?.meta||{}),mesocycle,week,prescriptionRevision:new Date().toISOString()};
  if(!strength){

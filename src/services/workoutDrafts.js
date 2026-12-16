@@ -1,3 +1,4 @@
+import {cardioActualFields} from './mixedWorkout.js';
 // Device-local drafts. No tokens, credentials, raw activity files or GPS tracks.
 export const draftKeyFor=(userId,workoutId)=>userId&&workoutId?'jv:workout-draft:v2:'+userId+':'+workoutId:null;
 export const ownedPlanned=(w,userId)=>!!w&&!!userId&&(w.studentId??w.student_id)===userId&&w.status==='planned';
@@ -28,7 +29,7 @@ export function draftHasChanges(d,w){
  if(d.pendingSync||!matchesRevision(d,w))return true;
  if((w.activity_type||'weightlifting')!=='weightlifting')return ['durationMinutes','sessionRpe','observations',...cardioFields].some(k=>has(d[k]))||!!d.activityImport;
  if(String(d.observations??'')!==String(w.observations??'')||String(d.durationMinutes??'')!==String(w.duration_minutes??'')||String(d.sessionRpe??'')!==String(w.session_rpe??''))return true;
- return Object.keys(d.confirmed||{}).length>0||Array.isArray(d.exercises)&&d.exercises.some((e,i)=>['sets','reps','load','rpe','rir'].some(k=>String(e[k]??'')!==String(w.exercises?.[i]?.[k]??'')));
+ return Object.keys(d.confirmed||{}).length>0||Array.isArray(d.exercises)&&d.exercises.some((e,i)=>['sets','reps','load','rpe','rir',...cardioActualFields].some(k=>String(e[k]??'')!==String(w.exercises?.[i]?.[k]??'')));
 }
 export function isSamePending(row,operationId,userId){
  return !!row&&!!operationId&&(row.studentId??row.student_id)===userId&&row.status==='completed'&&row.meta?.completionOperation===operationId;

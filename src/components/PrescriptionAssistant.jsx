@@ -1,3 +1,4 @@
+import {isCardio} from '../services/mixedWorkout';
 import React,{useEffect,useState} from 'react';
 import {supabase} from '../services/supabase';
 import {useAuth} from '../context/AuthContext';
@@ -30,7 +31,7 @@ export default function PrescriptionAssistant({sport,workout,athleteId,workouts,
  const [reference,setReference]=useState(''),[rest,setRest]=useState(''),[date,setDate]=useState(''),[source,setSource]=useState('manual');
  const [low,setLow]=useState(String(defaultPercent[method]?.[0]??'')),[high,setHigh]=useState(String(defaultPercent[method]?.[1]??''));
  const [exerciseId,setExerciseId]=useState('');
- const exercise=workout.exercises?.find(e=>e.id===exerciseId);
+ const exercise=workout.exercises?.find(e=>!isCardio(e)&&e.id===exerciseId);
  const options=referencesFor(refs.profile,refs.rows,sport,method,exercise?.name||'');
  const target=targetFor({sport,method,reference,rest,low,high,source,date,exercise:exercise?.name||''});
  const history=recentVolume(workouts,athleteId,sport);
@@ -50,7 +51,7 @@ export default function PrescriptionAssistant({sport,workout,athleteId,workouts,
  <div><small>Volume base deste treino/semana</small><div><strong>{baseNum>0&&Number.isFinite(baseNum)?(baseNum*(workout.scheduledDays?.length||0)).toLocaleString('pt-BR',{maximumFractionDigits:1})+' '+history.unit:'—'}</strong></div><small>Não inclui outros treinos nem ajustes</small></div></div>
  <small>{refs.status==='ready'?'Referências autorizadas disponíveis. Selecione e revise a data.':refs.status==='loading'?'Consultando referências autorizadas...':refs.status==='unavailable'?'Referências indisponíveis ou sem autorização. Use valor conhecido manualmente.':'Modo manual: perfil fisiológico persistente ainda não ativado.'} Nenhum teste é obrigatório.</small>
  <label>Método<select className="input" value={method} onChange={e=>selectMethod(e.target.value)}>{methods[sport].map(([v,l])=><option value={v} key={v}>{l}</option>)}</select></label>
- {sport==='weightlifting'&&<label>Exercício<select className="input" value={exerciseId} onChange={e=>{setExerciseId(e.target.value);setReference('');setDate('');setSource('manual');}}><option value="">Selecione</option>{(workout.exercises||[]).filter(e=>e.name?.trim()).map(e=><option key={e.id} value={e.id}>{e.name}</option>)}</select></label>}
+ {sport==='weightlifting'&&<label>Exercício<select className="input" value={exerciseId} onChange={e=>{setExerciseId(e.target.value);setReference('');setDate('');setSource('manual');}}><option value="">Selecione</option>{(workout.exercises||[]).filter(e=>!isCardio(e)&&e.name?.trim()).map(e=><option key={e.id} value={e.id}>{e.name}</option>)}</select></label>}
  {options.length>0&&<label>Referência registrada<select className="input" value="" onChange={e=>{const o=options[Number(e.target.value)];if(e.target.value!==''&&o){setReference(o.reference);setRest(o.rest);setDate(o.date);setSource(o.source);}}}><option value="">Escolher avaliação / perfil</option>{options.map((o,i)=><option key={i} value={i}>{o.label} · {o.reference} · {o.date||'sem data'}</option>)}</select></label>}
  <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(125px,1fr))',gap:8}}>
  <label>{label}<input className="input" value={reference} onChange={e=>editReference(e.target.value)} placeholder={method==='css'?'2:00':method==='threshold'?'6:00':''}/></label>

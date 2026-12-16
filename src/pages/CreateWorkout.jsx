@@ -7,6 +7,8 @@ import clsx from 'clsx';
 import Tooltip from '../components/ui/Tooltip';
 import Modal from '../components/ui/Modal';
 import styles from './CreateWorkout.module.css';
+import MixedCardioEditor from '../components/MixedCardioEditor';
+import {isCardio,createCardio,cardioValid,insertCardioAfter,executionGroups} from '../services/mixedWorkout';
 import ExerciseDemo from '../components/ExerciseDemo';
 import StudentWorkoutExecution from '../components/Student/StudentWorkoutExecution';
 import { getStoredPrescription, getEndurancePrescription, isPlannedEndurance, derivePace } from '../services/endurancePrescription';
@@ -40,7 +42,7 @@ const ExerciseRow = memo(({
     onAddSuperset,
     calculateVTT,
     isHighStress,
-    demoCoachId
+    demoCoachId, onAddCardio, coachPrescription
 }) => {
     const vtt = calculateVTT(ex.sets, ex.reps, ex.load);
     const highStress = isHighStress(ex.rpe, ex.rir);
@@ -76,6 +78,7 @@ const ExerciseRow = memo(({
 
     const blockColor = getBlockColor(ex.block);
 
+    if(isCardio(ex))return <MixedCardioEditor exercise={ex} actual={!coachPrescription} coachId={demoCoachId} onChange={(k,v)=>onUpdate(ex.id,k,v)} onRemove={()=>onRemove(ex.id)}/>;
     return (
         <div
             className={clsx(styles.gridRow, highStress && styles.highStressRow)}
@@ -294,6 +297,7 @@ const ExerciseRow = memo(({
             <div className={styles.colAction}>
                 <div style={{ display: 'flex', flexDirection: 'row', gap: '8px' }}>
                     <button onClick={() => onRemove(ex.id)} className={styles.iconBtn} title="Remover" style={{ color: 'var(--text-muted)' }}><Trash2 size={18} /></button>
+                    {coachPrescription&&<button type="button" onClick={()=>onAddCardio(index)} className={styles.iconBtn} title="Inserir aeróbico após este bloco" aria-label="Inserir aeróbico após este bloco"><Activity size={18}/></button>}
                     <button onClick={() => onAddSuperset(index)} className={styles.iconBtn} style={{ color: 'var(--accent-primary)', borderColor: 'rgba(74, 222, 128, 0.3)' }} title="Conjugar"><Plus size={18} /></button>
                 </div>
             </div>
@@ -367,17 +371,7 @@ const TrainingLog = () => {
     const prescription = getEndurancePrescription(workoutSource) || getStoredPrescription(workoutSource);
     const localDraft = Boolean(draftKey && ownedEditableDraft(workoutSource,session?.user?.id));
     const progressive = Boolean(localDraft && (workoutSource.activity_type || 'weightlifting') === 'weightlifting');
-    const progressGroups = (() => {
-        const groups = new Map();
-        exercises.forEach((ex, index) => {
-            if (!String(ex.name || '').trim()) return;
-            const label = String(ex.block || '').trim().toUpperCase();
-            const key = label ? 'block:' + (label.match(/^[A-Z]+/)?.[0] || label) : ex.supersetId ? 'superset:' + ex.supersetId : 'exercise:' + index;
-            if (!groups.has(key)) groups.set(key, { key, label: label ? 'Bloco ' + (label.match(/^[A-Z]+/)?.[0] || label) : 'Exercício ' + (index + 1), items: [] });
-            groups.get(key).items.push({ ex, index });
-        });
-        return [...groups.values()];
-    })();
+    const progressGroups = executionGroups(exercises);
     const signature = group => JSON.stringify(group.items.map(({ex}) => ex));
     const isConfirmed = group => confirmed[group.key] === signature(group);
     const allConfirmed = progressGroups.length > 0 && progressGroups.every(isConfirmed);
@@ -507,6 +501,7 @@ const TrainingLog = () => {
         ]);
     }, []);
 
+    const addCardio = useCallback(index=>setExercises(prev=>insertCardioAfter(prev,index??prev.length-1,createCardio(crypto.randomUUID()))),[]);
     const removeRow = useCallback((id) => {
         setExercises(prev => {
             if (prev.length <= 1) return prev;
@@ -592,6 +587,7 @@ const TrainingLog = () => {
             if (activityType === 'weightlifting') {
                 // Weightlifting Logic
                 const validExercises = exercises.filter(ex => ex.name.trim() !== '');
+                if(validExercises.some(ex=>isCardio(ex)&&!cardioValid(ex,true))){alert('Confira os dados realizados dos aeróbicos.');return;}
                 if (validExercises.length === 0) {
                     alert("Adicione pelo menos um exercício.");
                     return;
@@ -602,11 +598,11 @@ const TrainingLog = () => {
                 } else {
                     // Fallback Estimation
                     const totalSets = validExercises.reduce((acc, ex) => acc + (parseInt(ex.sets) || 0), 0);
-                    const estDur = totalSets * 3;
+                    const estDur = totalSets * 3 + validExercises.filter(isCardio).reduce((sum,ex)=>sum+(Number(String(ex.actualMinutes||0).replace(",","."))||0),0);
                     let rpeSum = 0;
                     let rpeCount = 0;
                     validExercises.forEach(ex => {
-                        const val = parseFloat(ex.rpe);
+                        const val = parseFloat(isCardio(ex)?ex.actualRpe:ex.rpe);
                         if (!isNaN(val) && val > 0) {
                             rpeSum += val;
                             rpeCount++;
@@ -1007,7 +1003,7 @@ const TrainingLog = () => {
                                                     onAddSuperset={addSuperset}
                                                     calculateVTT={calculateVTT}
                                                     isHighStress={isHighStress}
-                                                    demoCoachId={workoutSource?.user_id}
+                                                    demoCoachId={workoutSource?.user_id} coachPrescription={coachPrescription} onAddCardio={addCardio}
                                                 />
                                             ))}
                                         </div>
@@ -1027,7 +1023,7 @@ const TrainingLog = () => {
                                             onAddSuperset={addSuperset}
                                             calculateVTT={calculateVTT}
                                             isHighStress={isHighStress}
-                                                    demoCoachId={workoutSource?.user_id}
+                                                    demoCoachId={workoutSource?.user_id} coachPrescription={coachPrescription} onAddCardio={addCardio}
                                         />
                                     ));
                                 }
@@ -1038,6 +1034,7 @@ const TrainingLog = () => {
                             <button onClick={addRow} className={`btn`} style={{ width: '100%', border: '2px dashed var(--border-subtle)', color: 'var(--text-secondary)', padding: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', borderRadius: '12px', fontWeight: '600', background: 'transparent' }}>
                                 <Plus size={20} /> Adicionar Novo Exercício
                             </button>
+                            {coachPrescription&&<button type="button" className="jv-mixed-insert" onClick={()=>addCardio()}><Activity size={17}/> Adicionar aeróbico</button>}
                         </div>
                     </div>
                 </>

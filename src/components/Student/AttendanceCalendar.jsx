@@ -1,3 +1,4 @@
+import {resetCardioExecution} from '../../services/mixedWorkout';
 import React, { useMemo, useState, useEffect } from 'react';
 import { useWorkout } from '../../context/WorkoutContext';
 import { useStudent } from '../../context/StudentContext';
@@ -53,7 +54,7 @@ const AttendanceCalendar = ({ onDayClick, fullPageMode = false }) => {
                 studentId: selectedStudentId || w.studentId,
                 status: 'planned',
                 exercises: w.exercises.map(ex => ({
-                    ...ex,
+                    ...resetCardioExecution(ex),
                     id: crypto.randomUUID(),
                     load: ex.load,
                     reps: ex.reps,

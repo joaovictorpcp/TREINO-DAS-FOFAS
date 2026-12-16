@@ -101,7 +101,7 @@
 /* Cabeçalho da tabela */
 .spreadsheetHeader {
     display: grid;
-    grid-template-columns: 70px 3fr 80px 90px 90px 100px 80px;
+    grid-template-columns: 70px minmax(120px,3fr) 65px 75px 75px 85px 112px;
     gap: 0;
     padding: 10px 12px;
     background: rgba(39, 39, 42, 0.8);
@@ -121,7 +121,7 @@
 /* Linha de exercício */
 .spreadsheetRow {
     display: grid;
-    grid-template-columns: 70px 3fr 80px 90px 90px 100px 80px;
+    grid-template-columns: 70px minmax(120px,3fr) 65px 75px 75px 85px 112px;
     gap: 0;
     padding: 6px 12px;
     align-items: center;
@@ -405,10 +405,11 @@
 
     /* Ações ficam em linha no topo */
     .actionCell {
-        position: absolute;
-        top: 14px;
-        right: 14px;
+        position: static;
+        width: 100%;
+        justify-content: flex-end;
     }
+    .actionCell button { min-width:40px; min-height:40px; }
 
     /* Ajusta o spreadsheet container no mobile */
     .spreadsheetTable {

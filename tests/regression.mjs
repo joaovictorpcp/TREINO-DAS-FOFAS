@@ -1,3 +1,7 @@
+import {createCardio,isCardio,cardioValid,cardioSummary,insertCardioAfter,executionGroups,resetCardioExecution} from '../src/services/mixedWorkout.js';
+import {exerciseForWeek} from '../src/services/weeklyProgression.js';
+import {workoutText} from '../src/services/workoutExport.js';
+import {draftHasChanges} from '../src/services/workoutDrafts.js';
 
 import {coachSaveStatus,isCoachPrescription,preserveCoachStatus,buildPrescriptionPatch} from '../src/services/coachPrescription.js';
 import * as c from '../src/services/enduranceCalculators.js';
@@ -20,6 +24,23 @@ import {exerciseDemoKey,youtubeId,embedUrl,watchUrl} from '../src/services/exerc
 export function runRegression(){
  const passed=[];const check=(name,ok)=>{if(!ok)throw Error(name);passed.push(name);};
  const close=(a,b)=>Math.abs(a-b)<1e-8;
+ const cardio={...createCardio('cardio1'),cardioMinutes:'8',cardioSpeed:'9,5',cardioIncline:'1',targetRpe:'6-7'};
+ const a1={id:'a1',name:'Agachamento',block:'A1',sets:'3',reps:'12'},a2={...a1,id:'a2',block:'A2'},b1={...a1,id:'b1',block:'B1'};
+ const mixed=insertCardioAfter([a1,a2,b1],0,cardio);
+ check('cardio inserts after complete block',mixed.map(e=>e.id).join(',')==='a1,a2,cardio1,b1');
+ check('execution keeps mixed block order',executionGroups(mixed).map(g=>g.items[0].ex.id).join(',')==='a1,cardio1,b1');
+ check('cardio has independent group, no strength series',isCardio(cardio)&&cardio.sets===''&&cardioValid(cardio));
+ check('cardio prescribed cannot be confirmed as performed',!cardioValid(cardio,true));
+ const performed={...cardio,actualMinutes:'9',actualDistance:'1,5',actualRpe:'7'};
+ check('cardio actual validates independently',cardioValid(performed,true)&&cardioSummary(performed,true).includes('9 min'));
+ check('invalid numeric fields not accepted',!cardioValid({...performed,actualRpe:'11'},true)&&!cardioValid({...cardio,cardioSpeed:'-2'}));
+ check('cloned cardio preserves prescription but clears execution',cardioValid(resetCardioExecution(performed))&&!cardioValid(resetCardioExecution(performed),true));
+ check('week-specific cardio values preserved',exerciseForWeek(cardio,{exerciseOverrides:{cardio1:{cardioMinutes:'12',cardioIncline:''}}}).cardioMinutes==='12'&&exerciseForWeek(cardio,{exerciseOverrides:{cardio1:{cardioIncline:''}}}).cardioIncline==='');
+ check('strength auto-progression leaves cardio alone',generateProgression({exercises:[cardio,a1]},'weightlifting',4,{growth:5,deloadEvery:4,deload:25,taper:0,strengthGrowth:2})[4].exerciseOverrides.cardio1.sets===undefined);
+ check('mixed prescription save preserves type',buildPrescriptionPatch(null,{date:'2026-12-16',category:'A',activityType:'weightlifting',exercises:mixed,duration:'',effort:''}).exercises[2].kind==='cardio');
+ check('mixed prescription text includes cardio',workoutText({activity_type:'weightlifting',exercises:mixed}).includes('8 min'));
+ check('cardio changes detected in draft',draftHasChanges({exercises:[performed]},{exercises:[cardio],activity_type:'weightlifting'}));
+
  const now=new Date('2026-12-01T12:00:00'),today='2026-12-01';
  check('blank calculator input',c.runningConversion({mode:'pace',pace:'',distance:'5'}).speed===null);
  check('pace to speed',c.paceToSpeed('6:15')===9.6);

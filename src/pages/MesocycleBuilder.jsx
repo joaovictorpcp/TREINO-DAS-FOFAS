@@ -1,4 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
+import MixedCardioEditor,{MixedCardioFields} from '../components/MixedCardioEditor';
+import {isCardio,createCardio,cardioValid,insertCardioAfter} from '../services/mixedWorkout';
 import ExerciseDemo from '../components/ExerciseDemo';
 import { useWorkout } from '../context/WorkoutContext';
 import { useStudent } from '../context/StudentContext';
@@ -58,11 +60,12 @@ const Builder = ({selectedStudentId}) => {
     const getCurrentTracker = () => {
         const activeWorkout = baseWorkouts.find(w => w.id === activeTab);
         const exercises = activeWorkout ? activeWorkout.exercises : [];
-        if (!exercises || exercises.length === 0) {
+        if (!exercises || !exercises.some(ex=>!isCardio(ex))) {
             return { letter: 'A', number: 1 };
         }
         
-        const lastExercise = exercises[exercises.length - 1];
+        const lastExercise = exercises.filter(ex=>!isCardio(ex)).at(-1);
+        if(!lastExercise)return {letter:'A',number:1};
         const lastBlock = lastExercise.block || 'A1';
         
         const match = lastBlock.match(/^([A-Za-z]+)(\d+)$/);
@@ -80,9 +83,10 @@ const Builder = ({selectedStudentId}) => {
         const tracker = getCurrentTracker();
         const activeWorkout = baseWorkouts.find(w => w.id === activeTab);
         const exercises = activeWorkout ? activeWorkout.exercises : [];
-        if (!exercises || exercises.length === 0) {
+        if (!exercises || !exercises.some(ex=>!isCardio(ex))) {
             return { letter: 'A', number: 1 };
         }
+        if(isCardio(exercises.at(-1)))return getNextLetterTracker();
         return { letter: tracker.letter, number: tracker.number + 1 };
     };
 
@@ -91,7 +95,7 @@ const Builder = ({selectedStudentId}) => {
         const tracker = getCurrentTracker();
         const activeWorkout = baseWorkouts.find(w => w.id === activeTab);
         const exercises = activeWorkout ? activeWorkout.exercises : [];
-        if (!exercises || exercises.length === 0) {
+        if (!exercises || !exercises.some(ex=>!isCardio(ex))) {
             return { letter: 'A', number: 1 };
         }
         const nextLetter = String.fromCharCode(tracker.letter.charCodeAt(0) + 1);
@@ -175,6 +179,8 @@ const Builder = ({selectedStudentId}) => {
         }));
     };
 
+    const addCardio = index => setBaseWorkouts(prev=>prev.map(w=>w.id===activeTab?{...w,exercises:insertCardioAfter(w.exercises,index??w.exercises.length-1,createCardio(crypto.randomUUID()))}:w));
+
     // ── Remover exercício ──
     const handleRemoveExercise = (workoutId, exerciseId) => {
         setBaseWorkouts(prev => prev.map(w => {
@@ -224,6 +230,7 @@ const Builder = ({selectedStudentId}) => {
                 if (!w.exercises.length || w.exercises.some(ex => !String(ex.name || '').trim())) {
                     alert('Preencha todos os exercícios de ' + w.name + '.'); return;
                 }
+                for(let n=1;n<=config.weeks;n++){const override=w.weekOverrides?.[n];if(override?.skip)continue;if(w.exercises.some(ex=>isCardio(ex)&&!cardioValid(exerciseForWeek(ex,override)))){alert(w.name+' · semana '+n+': informe duração ou distância e confira os campos dos aeróbicos.');return;}}
             } else {
                 for (let n=1; n<=config.weeks; n++) {
                     const o = w.weekOverrides?.[n] || {};
@@ -664,6 +671,7 @@ const Builder = ({selectedStudentId}) => {
                                             {/* Linhas de exercícios */}
                                             {currentWorkout.exercises.map((ex, index, arr) => {
                                                 // ── Lógica de superset (conjugado) ──
+                                                if(isCardio(ex))return <MixedCardioEditor key={ex.id} exercise={ex} onChange={(field,value)=>handleExerciseChange(activeTab,ex.id,field,value)} onRemove={()=>handleRemoveExercise(activeTab,ex.id)}/>;
                                                 const isSuperset = !!ex.supersetId;
                                                 const prevIsSame = index > 0 && arr[index - 1].supersetId === ex.supersetId;
                                                 const nextIsSame = index < arr.length - 1 && arr[index + 1].supersetId === ex.supersetId;
@@ -765,6 +773,7 @@ const Builder = ({selectedStudentId}) => {
                                                             >
                                                                 <Link size={14} />
                                                             </button>
+                                                            <button type="button" onClick={()=>addCardio(index)} className={styles.supersetBtn} title="Inserir aeróbico após este bloco" aria-label="Inserir aeróbico após este bloco"><Activity size={16}/></button>
                                                             <button
                                                                 onClick={() => handleRemoveExercise(activeTab, ex.id)}
                                                                 title="Remover exercício"
@@ -798,6 +807,7 @@ const Builder = ({selectedStudentId}) => {
                                         <Plus size={16} />
                                         Adicionar Exercício ({getNextTracker().letter}{getNextTracker().number})
                                     </button>
+                                    <button type="button" className="jv-mixed-insert" onClick={()=>addCardio()}><Activity size={17}/> Adicionar aeróbico</button>
                                 </>
                             ) : (
                                 /* ════════════════════════════════════
@@ -956,9 +966,9 @@ const Builder = ({selectedStudentId}) => {
                                         {currentType==='weightlifting'&&<div style={{display:'grid',gap:8}}>
                                             {currentWorkout.exercises.map(ex=>{const effective=exerciseForWeek(ex,o);return <div key={ex.id} style={{display:'grid',gap:5}}>
                                                 <strong style={{fontSize:'.82rem'}}>{ex.name||'Exercício'}</strong>
-                                                <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(85px,1fr))',gap:6}}>
+                                                {isCardio(ex)?<MixedCardioFields exercise={effective} onChange={(k,value)=>updateWeek(n,'exerciseOverrides',{...o.exerciseOverrides,[ex.id]:{...o.exerciseOverrides?.[ex.id],[k]:value}})}/>:<div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(85px,1fr))',gap:6}}>
                                                     {['sets','reps','load','targetRpe'].map(k=><label key={k} style={{fontSize:'.75rem'}}>{{sets:'Séries',reps:'Reps',load:'Carga (kg)',targetRpe:'PSE alvo'}[k]}<input className="input" value={effective[k]??''} onChange={e=>updateWeek(n,'exerciseOverrides',{...o.exerciseOverrides,[ex.id]:{...o.exerciseOverrides?.[ex.id],[k]:e.target.value}})}/></label>)}
-                                                </div>
+                                                </div>}
                                             </div>})}
                                         </div>}
                                         {currentType!=='weightlifting'&&currentWorkout.intensityTarget?.sport===currentType&&<label style={{display:'flex',gap:8,alignItems:'center'}}><input type="checkbox" checked={o.intensityTarget!==null} onChange={e=>updateWeek(n,'intensityTarget',e.target.checked?undefined:null)}/> Manter alvo {targetLabel(o.intensityTarget===null?currentWorkout.intensityTarget:(o.intensityTarget||currentWorkout.intensityTarget))} nesta semana</label>}

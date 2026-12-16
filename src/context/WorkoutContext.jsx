@@ -1,3 +1,4 @@
+import {isCardio,resetCardioExecution} from '../services/mixedWorkout';
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { supabase } from '../services/supabase';
 import { useAuth } from './AuthContext';
@@ -151,6 +152,7 @@ export const WorkoutProvider = ({ children }) => {
     if (!workout || !workout.exercises) return 0;
     return workout.exercises.reduce((total, ex) => {
       // Logic: sets * reps * weight
+      if(isCardio(ex))return total;
       const sets = parseInt(ex.sets) || 0;
 
       // Reps: Handle ranges "8-12" -> 10
@@ -214,7 +216,7 @@ export const WorkoutProvider = ({ children }) => {
 
     // 1. Estimate Duration: Sets * 3 mins (Se não tiver duração)
     const totalSets = workout.exercises.reduce((acc, ex) => acc + (parseInt(ex.sets) || 0), 0);
-    const estimatedDuration = !isNaN(duration) && duration > 0 ? duration : Math.max(totalSets * 3, 30);
+    const estimatedDuration = !isNaN(duration) && duration > 0 ? duration : Math.max(totalSets * 3 + workout.exercises.filter(isCardio).reduce((sum,ex)=>sum+(Number(String(ex.actualMinutes||0).replace(",","."))||0),0), 30);
 
     // 2. Estimate RPE: Avg of exercises RPE, or estimate by Volume
     let rpeSum = 0;
@@ -222,7 +224,7 @@ export const WorkoutProvider = ({ children }) => {
     let fallbackVolumeStress = 0;
 
     workout.exercises.forEach(ex => {
-      const val = parseFloat(ex.rpe);
+      const val = parseFloat(isCardio(ex)?ex.actualRpe:ex.rpe);
       if (!isNaN(val) && val > 0) {
         rpeSum += val;
         rpeCount++;
@@ -567,7 +569,7 @@ export const WorkoutProvider = ({ children }) => {
           date: newDate.toISOString(),
           status: 'planned', // Reset status for duplicate? Usually yes.
           exercises: w.exercises.map(ex => ({
-            ...ex,
+            ...resetCardioExecution(ex),
             id: crypto.randomUUID(),
             // Reset performance data for duplication?
             // "Na aba treinos, tenho o calendario e a aba LISTA. No formato lista, que eu possa selecionar os treinos para duplicar e ou apagar."
@@ -643,7 +645,7 @@ export const WorkoutProvider = ({ children }) => {
       if (nextWeek > 4) break;
 
       const clonedExercises = baseWorkout.exercises.map(ex => ({
-        ...ex,
+        ...resetCardioExecution(ex),
         id: Date.now() + Math.random(),
         sets: ex.sets,
         reps: ex.reps, // Keep Reps
@@ -723,7 +725,7 @@ export const WorkoutProvider = ({ children }) => {
 
         // Clone Exercises (Reset performance data)
         const clonedExercises = baseWorkout.exercises.map(ex => ({
-          ...ex,
+          ...resetCardioExecution(ex),
           id: Date.now() + Math.random(), // Unique ID
           // Keep load and reps from source (ex)
           load: ex.load,
@@ -844,6 +846,7 @@ export const WorkoutProvider = ({ children }) => {
         // Helper to create workout for a specific date
         const createWorkoutForDate = (dateObj) => {
           const exercises = (modality === 'weightlifting' ? (base.exercises || []) : []).map(ex => exerciseForWeek(ex, override)).map(ex => ({
+            ...(isCardio(ex)?resetCardioExecution(ex):{}),
             id: crypto.randomUUID(),
             name: ex.name,
             sets: ex.sets,
@@ -999,7 +1002,7 @@ export const WorkoutProvider = ({ children }) => {
       const newDate = new Date(new Date(source.date).getTime() + timeDiff);
 
       const clonedExercises = source.exercises.map(ex => ({
-        ...ex,
+        ...(keepData?ex:resetCardioExecution(ex)),
         id: crypto.randomUUID(),
         load: ex.load, // Always keep load (Plan)
         reps: ex.reps, // Always keep reps (Plan)
@@ -1092,7 +1095,7 @@ export const WorkoutProvider = ({ children }) => {
 
       // Clone Exercises (Reset data)
       const clonedExercises = source.exercises.map(ex => ({
-        ...ex,
+        ...resetCardioExecution(ex),
         id: crypto.randomUUID(),
         load: ex.load, // Keep Load
         reps: ex.reps, // Keep Reps
